@@ -195,7 +195,12 @@ async function runDownload(
         ? ctx.chunks.reduce((sum, c) => sum + (c.status === 'done' ? c.size : 0), 0)
         : ctx.workers.reduce((sum, w) => sum + w.bytesWritten, 0);
     const total = ctx.contentLength ?? downloadedBytes;
-    const speed = ctx.workers.reduce((sum, w) => sum + w.monitor.getCurrentSpeed(), 0);
+    // 瞬时速度；下载完成/间隙时采样可能为 0，回退为平均速度，避免显示 0 B/s
+    // instant speed; falls back to average when sampling hasn't caught up (e.g.
+    // a fast download finishing before the 1s sampler ticks)
+    const instant = ctx.workers.reduce((sum, w) => sum + w.monitor.getCurrentSpeed(), 0);
+    const elapsedMs = Math.max(1, Date.now() - startedAt);
+    const speed = instant > 0 ? instant : downloadedBytes > 0 ? (downloadedBytes / elapsedMs) * 1000 : 0;
     const progress: ProgressInfo = {
       downloadedBytes,
       totalBytes: total,
