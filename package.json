@@ -1,15 +1,14 @@
 {
   "name": "justget",
-  "version": "0.1.6",
-  "description": "Multi-source racing chunked downloader / download accelerator for GitHub & mirror sources, China-network friendly. 多源竞速分块下载加速器（GitHub 镜像加速）",
+  "version": "0.1.0",
+  "description": "Multi-source racing chunked downloader with intelligent scheduling / 多源竞速分块下载器",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
     "dist/",
     "LICENSE",
-    "README.md",
-    "README.en.md"
+    "README.md"
   ],
   "bin": {
     "justget": "dist/cli.js"
@@ -27,34 +26,18 @@
     "test:coverage": "vitest --coverage",
     "lint": "eslint src --ext .ts",
     "format": "prettier --write \"src/**/*.ts\"",
-    "prepublishOnly": "npm run build"
+    "prepublishOnly": "npm run build",
+    "cli": "tsx src/cli.ts"
   },
   "keywords": [
     "download",
     "downloader",
     "multi-source",
-    "mirror",
     "chunked",
     "parallel",
-    "concurrent",
-    "resume",
-    "accelerator",
-    "segment",
-    "github",
-    "github-proxy",
-    "gh-proxy",
-    "cdn",
+    "mirror",
     "http",
-    "cli",
-    "china-network",
-    "github-download",
-    "download-accelerator",
-    "下载加速",
-    "多源下载",
-    "镜像下载",
-    "分块下载",
-    "github加速",
-    "断点续传"
+    "file"
   ],
   "author": "Wind Li",
   "license": "MIT",
@@ -83,6 +66,7 @@
     "eslint": "^8.56.0",
     "prettier": "^3.1.1",
     "typescript": "^5.3.3",
-    "vitest": "^1.1.0"
+    "vitest": "^1.1.0",
+    "tsx": "^4.23.9"
   }
 }
