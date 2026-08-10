@@ -64,6 +64,29 @@ justget https://github.com/xxx/releases/download/v1.0/file.zip \
 
 ## 📦 安装 / Install
 
+> 已发布到 npm：<https://www.npmjs.com/package/justget>（当前版本 `0.1.7`）
+
+需要 Node.js ≥ 18。
+
+### 方式一：作为 CLI 全局安装（命令行使用）
+
+```bash
+npm install -g justget
+# 或 / or
+yarn global add justget
+# 或 / or
+pnpm add -g justget
+```
+
+安装后即可直接使用命令：
+
+```bash
+justget --version
+justget <url> -o file.zip
+```
+
+### 方式二：作为库安装到项目（代码调用）
+
 ```bash
 npm install justget
 # 或 / or
@@ -72,7 +95,9 @@ yarn add justget
 pnpm add justget
 ```
 
-需要 Node.js ≥ 18。
+```typescript
+import { download } from 'justget';
+```
 
 ---
 

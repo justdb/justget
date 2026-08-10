@@ -47,6 +47,29 @@ Verified scenarios:
 
 ## 📦 Install
 
+> Published on npm: <https://www.npmjs.com/package/justget> (current version `0.1.7`)
+
+Requires Node.js ≥ 18.
+
+### Option 1: Global install (use as CLI)
+
+```bash
+npm install -g justget
+# or
+yarn global add justget
+# or
+pnpm add -g justget
+```
+
+Then use it directly from the command line:
+
+```bash
+justget --version
+justget <url> -o file.zip
+```
+
+### Option 2: Install into your project (use as a library)
+
 ```bash
 npm install justget
 # or
@@ -55,7 +78,9 @@ yarn add justget
 pnpm add justget
 ```
 
-Requires Node.js ≥ 18.
+```typescript
+import { download } from 'justget';
+```
 
 ---
 
