@@ -59,6 +59,18 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** checksum 不匹配：可降级错误（剔除胜者源后重跑竞速） */
+export class ChecksumMismatchError extends Error {
+  constructor(
+    public readonly expected: string,
+    public readonly actual: string,
+    public readonly badUrl: string,
+  ) {
+    super(`Checksum mismatch: expected ${expected}, got ${actual}`);
+    this.name = 'ChecksumMismatchError';
+  }
+}
+
 /**
  * 多源整文件竞速下载（浏览器版）
  * 主源 → 速度慢则逐步释放镜像 → 先完成者胜出
@@ -71,8 +83,28 @@ export async function download(options: DownloadOptions): Promise<DownloadResult
   const cfg = mergeConfig(options.options);
   validateConfig(cfg);
 
-  const result = await runDownload(url, mirrors, cfg);
-  const final: DownloadResult = { ...result, duration: Date.now() - startedAt };
+  // checksum 校验失败 → 剔除胜者源、重跑竞速，直至校验通过或源穷尽
+  // （仅在本次调用内降级；不持久化“坏源”——镜像清单是调用方意图，库不默默丢源）
+  let candidates = [url, ...mirrors];
+  let lastMismatch: ChecksumMismatchError | undefined;
+  let result: DownloadResult;
+  for (;;) {
+    if (candidates.length === 0) {
+      throw lastMismatch ?? new Error('Download failed: no source could complete');
+    }
+    try {
+      result = await runDownload(candidates[0]!, candidates.slice(1), cfg, options.url);
+      break;
+    } catch (err) {
+      if (err instanceof ChecksumMismatchError) {
+        candidates = candidates.filter((u) => u !== err.badUrl);
+        lastMismatch = err;
+        continue;
+      }
+      throw err;
+    }
+  }
+  const final: DownloadResult = { ...result!, duration: Date.now() - startedAt };
   if (cfg.onComplete) cfg.onComplete(final);
   return final;
 }
@@ -80,12 +112,12 @@ export async function download(options: DownloadOptions): Promise<DownloadResult
 async function runDownload(
   url: string,
   mirrors: string[],
-  cfg: DownloadConfig
+  cfg: DownloadConfig,
+  resourceUrl: string,
 ): Promise<DownloadResult> {
   const startedAt = Date.now();
 
   // 0) 学习型缓存：上次成功过的镜像直接提为主站
-  const resourceUrl = url;
   const reordered = prioritizeMirrors(url, mirrors, resourceUrl);
   url = reordered.primaryUrl;
   mirrors = reordered.mirrors;
@@ -239,12 +271,12 @@ async function runDownload(
 
     const data = concatBuffers(ctx.winner.chunks);
 
-    // 校验 checksum
+    // 校验 checksum：不匹配抛 ChecksumMismatchError（由 download() 剔除该源后重跑竞速）
     if (cfg.checksum) {
       const algorithm = cfg.checksumAlgorithm ?? 'sha256';
       const actual = await digest(data, algorithm);
       if (actual !== cfg.checksum.toLowerCase()) {
-        throw new Error(`Checksum mismatch: expected ${cfg.checksum}, got ${actual}`);
+        throw new ChecksumMismatchError(cfg.checksum.toLowerCase(), actual, ctx.winner.url);
       }
     }
 
@@ -267,8 +299,11 @@ async function runDownload(
   }
 }
 
+/** 整体看门狗：默认 timeout×3（竞速 + 慢源替换本身消耗时间，单源
+ * timeout 不适合做总限；×3 是竞速场景的经验余量） */
 async function waitForCompletion(ctx: Ctx, cfg: DownloadConfig): Promise<void> {
-  const deadline = Date.now() + (cfg.timeout ?? 300_000) * 3;
+  const overall = (cfg.timeout ?? 300_000) * 3;
+  const deadline = Date.now() + overall;
   while (Date.now() < deadline) {
     if (ctx.done) return;
     if (!ctx.workers.some((w) => w.status === 'active' && !w.aborted) && ctx.workers.length > 0) {
@@ -276,7 +311,7 @@ async function waitForCompletion(ctx: Ctx, cfg: DownloadConfig): Promise<void> {
     }
     await sleep(100);
   }
-  throw new Error(`Download timeout (${(cfg.timeout ?? 300_000) * 3}ms)`);
+  throw new Error(`Download timeout (${overall}ms = timeout×3)`);
 }
 
 async function runWorker(w: Worker, ctx: Ctx, emit: () => void): Promise<void> {
@@ -285,15 +320,19 @@ async function runWorker(w: Worker, ctx: Ctx, emit: () => void): Promise<void> {
     timeout: ctx.cfg.timeout,
     signal: w.controller.signal,
   });
-  await consumeBody(
-    stream.body,
-    (chunk) => {
-      if (w.aborted) throw new Error('Aborted');
-      w.chunks.push(chunk);
-      w.bytesWritten += chunk.byteLength;
-    },
-    w.controller.signal
-  );
+  try {
+    await consumeBody(
+      stream.body,
+      (chunk) => {
+        if (w.aborted) throw new Error('Aborted');
+        w.chunks.push(chunk);
+        w.bytesWritten += chunk.byteLength;
+      },
+      w.controller.signal
+    );
+  } finally {
+    stream.cleanup(); // 自然完成也要清 bodyTimer，否则 300s 看门狗悬挂进程
+  }
   if (!ctx.done) {
     ctx.done = true;
     ctx.winner = { chunks: w.chunks, mimeType: '', url: w.url };

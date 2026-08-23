@@ -115,7 +115,7 @@ const result = await download({
 import { download } from 'justget/browser';
 import * as faceapi from '@vladmandic/face-api';
 
-// 下载模型文件（竞速 + SHA-256 校验）
+// 下载模型文件（竞速 + SHA-256 校验；不匹配自动剔除该源重跑竞速）
 const modelResult = await download({
   url: 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model/face_recognition_model.bin',
   mirrors: [
@@ -124,13 +124,36 @@ const modelResult = await download({
   ],
   options: {
     checksum: 'b413e420d6840b2775fba32008db6f3cddb07d485967fb42cfcf379c16a8c589',
+    responseType: 'uint8array',
     onProgress: (p) => updateProgressBar(p.percentage),
   },
 });
+const modelBytes = modelResult.data as Uint8Array;
 
-// 喂给 face-api
-await faceapi.nets.faceRecognitionNet.loadFromBuffer(modelResult.data);
+// 喂给 face-api：face-api 的 load() 只收 URI 或 Float32Array，没有
+// loadFromBuffer —— 用 fetch 拦截把已下载（已校验）的字节喂给
+// loadFromUri，避免它再从网络拉一遍：
+const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model/';
+const origFetch = window.fetch;
+window.fetch = async (input, init) => {
+  const u = typeof input === 'string' ? input : (input as Request).url;
+  if (u.startsWith(MODEL_URL)) {
+    return new Response(modelBytes, {
+      headers: { 'Content-Type': 'application/octet-stream' },
+    });
+  }
+  return origFetch(input, init);
+};
+try {
+  await faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL);
+} finally {
+  window.fetch = origFetch; // 用完即还原，不污染全局 fetch
+}
 ```
+
+> 注：需要一并拦截/替换 manifest JSON（`loadFromUri` 会先拉
+> `*-weights_manifest.json` 再拉 `.bin`），逐文件下载时把 manifest
+> 也走 download() 校验后一并拦截即可。
 
 ## API
 
@@ -150,7 +173,13 @@ await faceapi.nets.faceRecognitionNet.loadFromBuffer(modelResult.data);
 | `options.timeout` | `number` | `300000` | 下载超时 ms |
 | `options.connectTimeout` | `number` | `10000` | 连接超时 ms |
 | `options.checksum` | `string` | — | 预期校验和 |
-| `options.checksumAlgorithm` | `'md5'\|'sha1'\|'sha256'\|'sha512'` | `'sha256'` | 校验算法 |
+| `options.checksumAlgorithm` | `'md5'\|'sha1'\|'sha256'\|'sha512'` | `'sha256'` | 校验算法（md5 不受 Web Crypto 支持，会抛错） |
+
+**checksum 降级语义**：胜出源校验不匹配不会直接失败——库会在**本次调用内**剔除该源并
+用剩余源重跑竞速，直至校验通过或源穷尽（穷尽时抛最后一个
+`ChecksumMismatchError`，含 `expected` / `actual` / `badUrl`，调用方可据此
+自行处理污染源）。镜像清单是调用方意图，库**不跨调用持久化“坏源”**。
+注意：重跑竞速会重新计耗时与进度回调，`onComplete` 只在最终成功后触发。
 | `options.responseType` | `'blob'\|'uint8array'` | `'blob'` | 返回类型 |
 | `options.onProgress` | `(p: ProgressInfo) => void` | — | 进度回调 |
 | `options.onComplete` | `(r: DownloadResult) => void` | — | 完成回调 |

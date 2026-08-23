@@ -20,10 +20,16 @@ export interface OpenedStream {
   status: number;
   contentLength?: number;
   body: ReadableStream<Uint8Array>;
+  /** 取消/中止下载（含 cleanup） */
   cancel: () => void;
+  /** 清理资源（bodyTimer/监听器）——自然完成后也必须调用，
+   * 否则 300s 看门狗定时器会悬挂进程/页面 */
+  cleanup: () => void;
 }
 
-/** 探测一个源：文件大小（仅 HEAD） */
+/** 探测一个源：文件大小（仅 HEAD）。
+ * 当前下载主流程未使用（保留供调用方手动物理探测），
+ * 因此处返回的 supportsRange 恒为 false（浏览器版不分块）。 */
 export async function probe(
   url: string,
   options: HttpOptions = {}
@@ -64,11 +70,16 @@ export async function openStream(
     const combined = combineSignals(bodyController.signal, options.signal);
     const onAbort = () => res.body?.getReader().cancel();
     combined.addEventListener('abort', onAbort, { once: true });
+    const cleanup = (): void => {
+      clearTimeout(bodyTimer);
+      combined.removeEventListener('abort', onAbort);
+    };
     return {
       status: res.status,
       contentLength: parseContentLength(res.headers.get('content-length')),
       body: res.body!,
-      cancel: () => { clearTimeout(bodyTimer); combined.removeEventListener('abort', onAbort); res.body?.getReader().cancel(); },
+      cancel: () => { cleanup(); res.body?.getReader().cancel(); },
+      cleanup,
     };
   } finally {
     clearTimeout(connectTimer);

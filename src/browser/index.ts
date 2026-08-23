@@ -7,7 +7,7 @@
  *   const result = await download({ url: '...', mirrors: [...] });
  */
 
-export { download, Downloader } from './core/downloader.js';
+export { download, Downloader, ChecksumMismatchError } from './core/downloader.js';
 export { DEFAULT_CONFIG, mergeConfig, validateConfig, isImmediateFailure } from '../config.js';
 export { EWMA, calculateInstantSpeed, calculateAverageSpeed, getSpeedStats } from '../speed/ewma.js';
 export { SpeedMonitor } from '../speed/speed-monitor.js';
