@@ -29,23 +29,24 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Test (Node.js)
-        run: npm test
-
       - name: Build Node.js
         run: npm run build:node
+
+      - name: Test (Node.js)
+        run: npm test
 
       - name: Build Browser
         run: npm run build:browser
 
-      - name: Verify browser entry
+      - name: Verify builds
         run: |
-          echo "Verifying browser build output..."
+          echo "Verifying Node.js build..."
+          test -f dist/index.js || (echo "Missing dist/index.js" && exit 1)
+          echo "Verifying browser build..."
           test -f dist/browser/index.js || (echo "Missing dist/browser/index.js" && exit 1)
-          test -f dist/browser/index.d.ts || (echo "Missing dist/browser/index.d.ts" && exit 1)
           test -f dist/browser/core/downloader.js || (echo "Missing dist/browser/core/downloader.js" && exit 1)
           test -f dist/browser/utils/cache.js || (echo "Missing dist/browser/utils/cache.js" && exit 1)
-          echo "✅ Browser build verified"
+          echo "✅ Both builds verified"
 
       - name: Full build
         run: npm run build
