@@ -56,6 +56,8 @@ export interface DownloadConfig {
   checksum?: string;
   /** Checksum algorithm */
   checksumAlgorithm?: 'md5' | 'sha1' | 'sha256' | 'sha512';
+  /** Response type for browser version ('blob' | 'uint8array', default 'blob') */
+  responseType?: 'blob' | 'uint8array';
 }
 
 /**
@@ -101,8 +103,10 @@ export type SourceStatus = 'active' | 'waiting' | 'completed' | 'failed';
  * Download result
  */
 export interface DownloadResult {
-  /** Output file path */
-  path: string;
+  /** Output file path (Node.js version) */
+  path?: string;
+  /** Downloaded data (browser version only, Blob or Uint8Array) */
+  data?: Blob | Uint8Array;
   /** Total bytes downloaded */
   bytes: number;
   /** Total download time in milliseconds */
@@ -111,6 +115,8 @@ export interface DownloadResult {
   averageSpeed: number;
   /** Sources used */
   sources: SourceResult[];
+  /** MIME type of the downloaded content (browser version) */
+  mimeType?: string;
 }
 
 /**

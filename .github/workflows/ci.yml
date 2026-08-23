@@ -1,0 +1,51 @@
+# CI: 每次 push/PR 自动构建 Node.js + 浏览器版
+# 确保浏览器版 justget/browser 不会被 Node.js 构建破坏
+name: ci
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [18, 20, 22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test (Node.js)
+        run: npm test
+
+      - name: Build Node.js
+        run: npm run build:node
+
+      - name: Build Browser
+        run: npm run build:browser
+
+      - name: Verify browser entry
+        run: |
+          echo "Verifying browser build output..."
+          test -f dist/browser/index.js || (echo "Missing dist/browser/index.js" && exit 1)
+          test -f dist/browser/index.d.ts || (echo "Missing dist/browser/index.d.ts" && exit 1)
+          test -f dist/browser/core/downloader.js || (echo "Missing dist/browser/core/downloader.js" && exit 1)
+          test -f dist/browser/utils/cache.js || (echo "Missing dist/browser/utils/cache.js" && exit 1)
+          echo "✅ Browser build verified"
+
+      - name: Full build
+        run: npm run build

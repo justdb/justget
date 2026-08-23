@@ -28,6 +28,7 @@
     "node_modules",
     "dist",
     "tests",
-    "examples"
+    "examples",
+    "src/browser"
   ]
 }

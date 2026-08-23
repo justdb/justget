@@ -1,7 +1,7 @@
 {
   "name": "justget",
-  "version": "0.1.7",
-  "description": "Multi-source racing chunked downloader with intelligent scheduling / 多源竞速分块下载器",
+  "version": "0.2.1",
+  "description": "Multi-source racing chunked downloader with intelligent scheduling / 多源竞速分块下载器（含浏览器版 justget/browser）",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -17,10 +17,16 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./browser": {
+      "types": "./dist/browser/browser/index.d.ts",
+      "import": "./dist/browser/browser/index.js"
     }
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && npm run build:browser",
+    "build:browser": "tsc -p tsconfig.browser.json",
+    "build:node": "tsc",
     "dev": "tsc --watch",
     "test": "vitest",
     "test:coverage": "vitest --coverage",
@@ -37,7 +43,8 @@
     "parallel",
     "mirror",
     "http",
-    "file"
+    "file",
+    "browser"
   ],
   "author": "Wind Li",
   "license": "MIT",

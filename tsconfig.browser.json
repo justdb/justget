@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "outDir": "./dist",
+    "rootDir": "./src"
+  },
+  "include": [
+    "src/browser/**/*",
+    "src/types.ts",
+    "src/config.ts",
+    "src/chunks/**/*",
+    "src/speed/**/*"
+  ],
+  "exclude": []
+}

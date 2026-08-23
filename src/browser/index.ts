@@ -1,0 +1,24 @@
+/**
+ * justget 浏览器入口
+ * Browser entry point — import via `justget/browser`
+ *
+ * 用法 / Usage:
+ *   import { download } from 'justget/browser';
+ *   const result = await download({ url: '...', mirrors: [...] });
+ */
+
+export { download, Downloader } from './core/downloader.js';
+export { DEFAULT_CONFIG, mergeConfig, validateConfig, isImmediateFailure } from '../config.js';
+export { EWMA, calculateInstantSpeed, calculateAverageSpeed, getSpeedStats } from '../speed/ewma.js';
+export { SpeedMonitor } from '../speed/speed-monitor.js';
+export { concatBuffers, hexToUint8Array, uint8ArrayToHex } from './utils/buffer.js';
+export { digest, generateShortHash } from './utils/hash.js';
+export { saveBestSource, loadBestSource, prioritizeMirrors, recordSuccess, cacheKey } from './utils/cache.js';
+export type { CachedSource } from './utils/cache.js';
+
+export type {
+  DownloadOptions, DownloadConfig, ProgressInfo, SourceProgress,
+  DownloadResult, SourceResult, SourceStatus,
+  ChunkStrategy, RangeCheckResult, ValidationResult,
+  SpeedStats, SpeedSample, DownloadChunk, Source, ReplaceDecision,
+} from '../types.js';

@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>justget/browser 竞速下载测试 · face-api 资产</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 900px; margin: 0 auto; padding: 20px; background: #f5f5f5; }
+  h1 { color: #333; }
+  .summary { background: #fff; border-radius: 8px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+  .summary table { width: 100%; border-collapse: collapse; }
+  .summary td, .summary th { padding: 6px 10px; text-align: left; border-bottom: 1px solid #eee; }
+  .summary th { font-weight: 600; color: #555; }
+  .file { background: #fff; border-radius: 8px; padding: 12px 16px; margin-bottom: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+  .file h3 { margin: 0 0 8px 0; font-size: 14px; }
+  .file .meta { font-size: 12px; color: #666; margin-bottom: 4px; }
+  .progress-bar { height: 6px; background: #e0e0e0; border-radius: 3px; overflow: hidden; margin: 4px 0; }
+  .progress-bar .fill { height: 100%; background: #4caf50; transition: width 0.3s; }
+  .status { font-size: 12px; margin-top: 4px; }
+  .status.ok { color: #4caf50; }
+  .status.fail { color: #f44336; }
+  .status.racing { color: #ff9800; }
+  .status.waiting { color: #999; }
+  .controls { margin: 16px 0; display: flex; gap: 8px; flex-wrap: wrap; }
+  .controls button { padding: 8px 20px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; }
+  .btn-run { background: #4caf50; color: #fff; }
+  .btn-run:hover { background: #388e3c; }
+  .btn-clear { background: #f44336; color: #fff; }
+  .btn-clear:hover { background: #d32f2f; }
+  .btn-cache { background: #2196f3; color: #fff; }
+  .btn-cache:hover { background: #1976d2; }
+  .cache-info { background: #e3f2fd; border-radius: 8px; padding: 12px; margin: 12px 0; font-size: 13px; }
+  .cache-info code { background: #fff; padding: 1px 4px; border-radius: 2px; }
+  .log { background: #263238; color: #b2ccd6; border-radius: 8px; padding: 12px; font-family: monospace; font-size: 11px; max-height: 300px; overflow-y: auto; margin-top: 16px; line-height: 1.5; }
+  .log .warn { color: #ffa726; }
+  .log .error { color: #ef5350; }
+  .log .ok { color: #66bb6a; }
+  .log .info { color: #42a5f5; }
+  .badge { display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 11px; font-weight: 600; }
+  .badge.cdn { background: #e8f5e9; color: #2e7d32; }
+  .badge.mirror { background: #fff3e0; color: #e65100; }
+  .badge.local { background: #e3f2fd; color: #1565c0; }
+</style>
+</head>
+<body>
+
+<h1>🧪 justget/browser 竞速下载测试</h1>
+<p>基于 <code>face-assets-cdn-plan.md</code> 的 7 个 face-api 资产，三源竞速（jsdelivr / unpkg / Gitee）</p>
+
+<div class="summary">
+  <table>
+    <tr><th>总资产</th><td id="total-count">7</td></tr>
+    <tr><th>已完成</th><td id="completed-count">0</td></tr>
+    <tr><th>总耗时</th><td id="total-time">-</td></tr>
+    <tr><th>缓存状态</th><td id="cache-status">无缓存</td></tr>
+  </table>
+</div>
+
+<div class="controls">
+  <button class="btn-run" onclick="runAll()">▶ 运行全部测试</button>
+  <button class="btn-cache" onclick="showCache()">📦 查看缓存</button>
+  <button class="btn-clear" onclick="clearCache()">🗑 清除缓存</button>
+  <button class="btn-run" onclick="testNegative()" style="background:#ff9800">⚠ 测试 403 降级</button>
+</div>
+
+<div id="cache-info" class="cache-info" style="display:none"></div>
+<div id="files"></div>
+<div id="log" class="log">等待启动...</div>
+
+<script type="module">
+// 资产清单（来自 face-assets-cdn-plan.md）
+const ASSETS = [
+  { name: 'face-api.js', path: 'dist/face-api.js', flat: 'face-api.js', size: 1333943, sha256: '0160f7af3a8c78cece45c7ecc765383bad74becfd438bb787cdd627b2d6f2cf6' },
+  { name: 'tiny_face_detector manifest', path: 'model/tiny_face_detector_model-weights_manifest.json', flat: 'tiny_face_detector_model-weights_manifest.json', size: 3219, sha256: '5d1af4849ac48d5b985f4a9b16010c512353ddd6fcc63d50fd0bc9e9e64296e5' },
+  { name: 'tiny_face_detector model', path: 'model/tiny_face_detector_model.bin', flat: 'tiny_face_detector_model.bin', size: 193321, sha256: 'b7503ce7df31039b1c43316a9b865cab6a70dd748cc602d3fa28b551503c3871' },
+  { name: 'face_landmark_68 manifest', path: 'model/face_landmark_68_model-weights_manifest.json', flat: 'face_landmark_68_model-weights_manifest.json', size: 8485, sha256: 'ca4886639f86e99b39fed0c155f81b63317225773bd9616716e887b0153389c9' },
+  { name: 'face_landmark_68 model', path: 'model/face_landmark_68_model.bin', flat: 'face_landmark_68_model.bin', size: 356840, sha256: '4611ef65c87d836d03d684b30eec4d195d8b219fa1dd58fc58945831c6b9299b' },
+  { name: 'face_recognition manifest', path: 'model/face_recognition_model-weights_manifest.json', flat: 'face_recognition_model-weights_manifest.json', size: 19615, sha256: 'cbaffa501b0b9275a12b63357a6843e7e30c054e1c9151e1a5f879b26e32986b' },
+  { name: 'face_recognition model', path: 'model/face_recognition_model.bin', flat: 'face_recognition_model.bin', size: 6444032, sha256: 'b413e420d6840b2775fba32008db6f3cddb07d485967fb42cfcf379c16a8c589' },
+];
+
+// URL 模板
+const JSDELIVR = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/{path}';
+const UNPKG = 'https://unpkg.com/@vladmandic/face-api@1.7.15/{path}';
+const GITEE = 'https://gitee.com/justdb-mirrors/face-models/releases/download/face-api-1.7.15/{flat}';
+const NPMMIRROR = 'https://registry.npmmirror.com/@vladmandic/face-api/1.7.15/files/{path}'; // 403 负样本
+
+// 生成 URL
+function urls(asset, includeNegative = false) {
+  const u = [
+    JSDELIVR.replace('{path}', asset.path),
+    UNPKG.replace('{path}', asset.path),
+    GITEE.replace('{flat}', asset.flat),
+  ];
+  if (includeNegative) u.push(NPMMIRROR.replace('{path}', asset.path));
+  return u;
+}
+
+// 从 justget/browser 导入（本地静态服务已把 justget repo 根目录作为服务根）
+let justget = null;
+const ready = (async () => {
+  try {
+    const mod = await import('/dist/browser/index.js');
+    justget = mod;
+    log('info', 'justget/browser 加载成功（本地构建）');
+  } catch (e) {
+    log('error', '本地加载失败: ' + e.message);
+    try {
+      const mod = await import('https://cdn.jsdelivr.net/npm/justget@0.2.0/dist/browser/index.js');
+      justget = mod;
+      log('info', 'justget/browser 加载成功（CDN 回退）');
+    } catch (e2) {
+      log('error', 'CDN 回退也失败: ' + e2.message);
+      log('warn', 'justget/browser 未加载，测试无法运行');
+    }
+  }
+  // 暴露到全局，onclick 需要
+  window.justget = justget;
+  window.ASSETS = ASSETS;
+  window.urls = urls;
+})();
+
+// 确保页面渲染后按钮可用（即使 justget 还在加载）
+window.addEventListener('DOMContentLoaded', () => {
+  log('info', 'justget/browser 加载中... 完成后即可点击测试');
+});
+
+/** 等待 justget 就绪 */
+async function ensureReady() {
+  await ready;
+  if (!justget) throw new Error('justget/browser 未加载，请检查 dist/browser/index.js 是否存在');
+  return justget;
+}
+
+// 文件列表渲染
+function renderFiles() {
+  const container = document.getElementById('files');
+  container.innerHTML = ASSETS.map((a, i) => `
+    <div class="file" id="file-${i}">
+      <h3>${a.name} <span class="badge ${getBadgeClass(a)}">${(a.size / 1024).toFixed(1)} KB</span></h3>
+      <div class="meta">SHA-256: <code>${a.shortSha || a.sha256.slice(0, 16)}…</code></div>
+      <div class="progress-bar" id="progress-${i}"><div class="fill" id="fill-${i}" style="width:0%"></div></div>
+      <div class="status waiting" id="status-${i}">⏳ 等待中</div>
+    </div>
+  `).join('');
+}
+renderFiles();
+
+function getBadgeClass(asset) {
+  if (asset.name.includes('recognition') && asset.name.includes('model')) return 'cdn';
+  if (asset.name.includes('model')) return 'mirror';
+  return 'local';
+}
+
+// 日志
+function log(level, msg) {
+  const el = document.getElementById('log');
+  const prefix = { info: 'ℹ', ok: '✅', warn: '⚠', error: '❌' }[level] || '·';
+  el.innerHTML += `<div class="${level}">${prefix} ${msg}</div>`;
+  el.scrollTop = el.scrollHeight;
+}
+
+// 更新进度
+function updateProgress(index, pct) {
+  document.getElementById(`fill-${index}`).style.width = `${Math.min(pct, 100)}%`;
+}
+
+function updateStatus(index, text, cls) {
+  const el = document.getElementById(`status-${index}`);
+  el.textContent = text;
+  el.className = `status ${cls}`;
+}
+
+// 更新汇总
+function updateSummary() {
+  const completed = document.querySelectorAll('.status.ok').length;
+  document.getElementById('completed-count').textContent = completed;
+  if (completed === ASSETS.length) {
+    const elapsed = Date.now() - (window._startTime || Date.now());
+    document.getElementById('total-time').textContent = `${(elapsed / 1000).toFixed(1)}s`;
+  }
+}
+
+// 单个资产下载测试
+async function testAsset(asset, index, includeNegative = false) {
+  const u = urls(asset, includeNegative);
+  const primary = u[0];
+  const mirrors = u.slice(1);
+  const startTime = Date.now();
+
+  updateStatus(index, '🚀 竞速中...', 'racing');
+  log('info', `[${asset.name}] 开始下载，${mirrors.length + 1} 个源竞速`);
+
+  try {
+    const jg = await ensureReady();
+    const result = await jg.download({
+      url: primary,
+      mirrors,
+      options: {
+        checksum: asset.sha256,
+        checksumAlgorithm: 'sha256',
+        responseType: 'uint8array',
+        primaryWarmupTime: 3000,
+        speedThreshold: 100000,  // 100KB/s 就启动镜像
+        onProgress: (p) => {
+          updateProgress(index, p.percentage);
+        },
+      },
+    });
+
+    const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+    const srcInfo = result.sources.find(s => s.status === 'completed' || s.bytes > 0);
+    const srcName = srcInfo?.url?.includes('jsdelivr') ? 'jsdelivr'
+      : srcInfo?.url?.includes('unpkg') ? 'unpkg'
+      : srcInfo?.url?.includes('gitee') ? 'Gitee'
+      : srcInfo?.url?.includes('npmmirror') ? 'npmmirror'
+      : 'unknown';
+
+    // 验证校验和
+    const data = result.data;
+    const actualSha = await jg.digest(data, 'sha256');
+    const shaOk = actualSha === asset.sha256;
+
+    if (shaOk) {
+      const speed = (result.bytes / 1024 / (elapsed || 1)).toFixed(0);
+      updateStatus(index, `✅ ${srcName} · ${elapsed}s · ${speed} KB/s · SHA-256 ✓`, 'ok');
+      updateProgress(index, 100);
+      log('ok', `[${asset.name}] ${srcName} 胜出 · ${elapsed}s · ${result.bytes} bytes · SHA-256 ✓`);
+    } else {
+      updateStatus(index, `❌ SHA-256 不匹配 (expected ${asset.sha256.slice(0,16)}… got ${actualSha.slice(0,16)}…)`, 'fail');
+      log('error', `[${asset.name}] SHA-256 不匹配: ${actualSha} ≠ ${asset.sha256}`);
+    }
+  } catch (err) {
+    updateStatus(index, `❌ ${err.message.slice(0, 60)}`, 'fail');
+    log('error', `[${asset.name}] 失败: ${err.message}`);
+  }
+
+  updateSummary();
+}
+
+// 运行全部测试
+window.runAll = async function() {
+  window._startTime = Date.now();
+  log('info', '=== 开始全部测试 ===');
+  document.getElementById('total-time').textContent = '运行中...';
+
+  for (let i = 0; i < ASSETS.length; i++) {
+    await testAsset(ASSETS[i], i);
+  }
+
+  const elapsed = ((Date.now() - window._startTime) / 1000).toFixed(1);
+  log('ok', `=== 全部完成，总耗时 ${elapsed}s ===`);
+  document.getElementById('total-time').textContent = `${elapsed}s`;
+  updateCacheInfo();
+};
+
+// 测试 403 降级
+window.testNegative = async function() {
+  log('warn', '=== 测试 403 降级（npmmirror 负样本）===');
+  const asset = ASSETS[0]; // face-api.js
+  const u = urls(asset, true); // 包含 npmmirror
+  const idx = 0;
+
+  updateStatus(idx, '🚀 测试 403 降级...', 'racing');
+  log('info', `[${asset.name}] 4 个源（含 npmmirror 403 负样本）`);
+
+  try {
+    const jg = await ensureReady();
+    const startTime = Date.now();
+    const result = await jg.download({
+      url: u[0],  // jsdelivr
+      mirrors: [u[1], u[2], u[3]], // unpkg, gitee, npmmirror(403)
+      options: {
+        checksum: asset.sha256,
+        checksumAlgorithm: 'sha256',
+        responseType: 'uint8array',
+        primaryWarmupTime: 1000,
+        onProgress: (p) => updateProgress(idx, p.percentage),
+      },
+    });
+    const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+    updateStatus(idx, `✅ 403 降级成功 · ${elapsed}s`, 'ok');
+    updateProgress(idx, 100);
+    log('ok', `[${asset.name}] 403 降级测试通过，${elapsed}s`);
+  } catch (err) {
+    updateStatus(idx, `❌ 降级失败: ${err.message.slice(0, 60)}`, 'fail');
+    log('error', `[${asset.name}] 403 降级失败: ${err.message}`);
+  }
+  updateSummary();
+};
+
+// 缓存查看
+window.showCache = function() {
+  updateCacheInfo();
+  document.getElementById('cache-info').style.display = 'block';
+};
+
+function updateCacheInfo() {
+  const el = document.getElementById('cache-info');
+  const keys = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key?.startsWith('justget:cache:')) {
+      try {
+        const val = JSON.parse(localStorage.getItem(key));
+        keys.push({ key, ...val });
+      } catch {}
+    }
+  }
+  if (keys.length === 0) {
+    el.innerHTML = '📭 暂无缓存记录';
+    document.getElementById('cache-status').textContent = '无缓存';
+  } else {
+    el.innerHTML = '<strong>📦 缓存条目</strong><br><br>' +
+      keys.map(k => {
+        const age = ((Date.now() - k.timestamp) / 1000 / 60).toFixed(0);
+        const shortUrl = k.bestUrl?.length > 60 ? k.bestUrl.slice(0, 60) + '…' : k.bestUrl;
+        return `<code>${k.key.slice(14)}</code> → ${shortUrl} <small>(${age}分钟前, 成功${k.successCount}次)</small><br>`;
+      }).join('');
+    document.getElementById('cache-status').textContent = `${keys.length} 条缓存`;
+  }
+}
+
+window.clearCache = function() {
+  const keys = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key?.startsWith('justget:cache:')) keys.push(key);
+  }
+  keys.forEach(k => localStorage.removeItem(k));
+  log('warn', `已清除 ${keys.length} 条缓存`);
+  document.getElementById('cache-info').innerHTML = '📭 缓存已清除';
+  document.getElementById('cache-status').textContent = '无缓存';
+};
+
+// 初始日志
+log('info', 'justget/browser 已就绪，点击「▶ 运行全部测试」开始');
+log('info', '测试场景: 7 个 face-api 资产 × 3 源竞速 (jsdelivr / unpkg / Gitee)');
+log('info', '负样本: npmmirror (403)，点击「⚠ 测试 403 降级」');
+</script>
+</body>
+</html>

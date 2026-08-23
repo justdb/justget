@@ -31,6 +31,7 @@ export const DEFAULT_CONFIG: DefaultConfig = {
   timeout: 300000,                  // 5 minutes
   connectTimeout: 10000,            // 10 seconds
   checksumAlgorithm: 'sha256',
+  responseType: 'blob',
 };
 
 /**
