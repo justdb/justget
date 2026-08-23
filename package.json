@@ -1,6 +1,6 @@
 {
   "name": "justget",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Multi-source racing chunked downloader with intelligent scheduling / 多源竞速分块下载器（含浏览器版 justget/browser）",
   "type": "module",
   "main": "dist/index.js",
