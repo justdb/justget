@@ -136,9 +136,9 @@ Main entry point. Resolves with the download result; rejects on failure (includi
 | `options.sizeThreshold` | `number` | `52428800` | File size threshold B; below this, skip mirrors |
 | `options.minReplaceTime` | `number` | `30000` | Minimum time before replacing a slow source (ms) |
 | `options.replaceCheckInterval` | `number` | `10000` | Source replacement check interval (ms) |
-| `options.chunks` | `number \| 'auto'` | `'auto'` | Chunk count |
-| `options.chunkSize` | `number \| 'auto'` | `'auto'` | Chunk size in bytes |
-| `options.minChunkSize` | `number` | `1048576` | Minimum chunk size in bytes |
+| `options.chunks` | `number \| 'auto'` | `'auto'` | Max lease (range) count |
+| `options.minSliceSize` | `number` | `4194304` | Min slice size in bytes; also the takeover threshold |
+| `options.overtakeSpeedRatio` | `number` | `0.5` | Overtake when the other's speed < mine × ratio |
 | `options.retries` | `number` | `3` | Retry count per source |
 | `options.retryDelay` | `number` | `2000` | Retry delay (ms) |
 | `options.timeout` | `number` | `300000` | Download timeout (ms) |
@@ -210,9 +210,10 @@ justget <url> [options]
 | `--min-size <bytes>` | number | `52428800` | Below this file size, skip mirrors |
 | `--min-replace-time <ms>` | number | `30000` | Min time before replacing a slow source |
 | `--replace-check-interval <ms>` | number | `10000` | Replacement check interval |
-| `--chunks <n>` | number\|auto | `auto` | Chunk count |
-| `--chunk-size <bytes>` | number\|auto | `auto` | Chunk size |
-| `--min-chunk-size <bytes>` | number | `1048576` | Min chunk size |
+| `--chunks <n>` | number\|auto | `auto` | Max lease count |
+| `--chunk-size <bytes>` | number\|auto | `auto` | Min slice size |
+| `--no-progress` | — | — | Disable progress display |
+| `-q, --quiet` | — | — | Quiet mode: no progress or source summary |
 | `--retries <n>` | number | `3` | Retries per source |
 | `--retry-delay <ms>` | number | `2000` | Retry delay |
 | `--timeout <ms>` | number | `300000` | Download timeout |
@@ -256,8 +257,9 @@ warmup           to start mirrors    + mirrors        sources            verify,
 ```
 
 - **When mirrors start**: primary speed below `speedThreshold`, file larger than `sizeThreshold`, and primary speed below `fastPrimaryThreshold`; on immediate primary failure (4xx/5xx or network error), mirrors start unconditionally and early.
-- **Chunk allocation**: the primary source takes chunks from the head of the pool, mirrors from the tail (primary keeps the leading part); merge concatenates by index order.
-- **Slow-source replacement**: after `minReplaceTime`, every `replaceCheckInterval` the sources are evaluated; a source consistently below 1/3 of the fastest speed for `slowChecks` consecutive checks is aborted and its unfinished chunks are returned to the pool.
+- **Lease splitting**: the primary issues a single Range request for the whole file; when a mirror joins, the second half of the slowest-ETA lease's remaining range is carved out for it (the split point follows the actual written position, so downloaded prefixes are never re-fetched). Merge is ordered by position and verifies seamless coverage.
+- **Overtake**: when a source finishes its own lease, a much slower right neighbor (speed < mine × `overtakeSpeedRatio`, written < `minSliceSize`) is aborted and its lease is taken over, resuming from its cursor; otherwise take a free lease; otherwise idle until everything is done.
+- **Slow-source replacement**: after `minReplaceTime`, every `replaceCheckInterval` holders are evaluated; a source consistently below 1/3 of the fastest for `slowChecks` consecutive checks is aborted, its lease (with the partial file) goes to the free pool and the fastest source resumes from its cursor.
 - **No Range support**: primary and mirrors download the whole file concurrently; first to finish wins.
 - **Validation**: when `checksum` is set, the merged file is verified.
 
@@ -265,7 +267,7 @@ warmup           to start mirrors    + mirrors        sources            verify,
 
 ## 🗂️ Temporary Files
 
-Naming: `.justget-{basename}-{hash}-{source}-{chunk}.{ext}`
+Naming: `.justget-{basename}-{hash}-r{start}.{ext}` (keyed by range start)
 
 - Cleaned automatically after completion
 - Resume supported after an interrupted download (≥90% complete)

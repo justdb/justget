@@ -76,7 +76,9 @@ function parseContentRangeTotal(value: string | null): number | undefined {
 /**
  * 探测一个源：文件大小与 Range 支持
  * Probe a source: file size and Range support.
- * 优先 HEAD；HEAD 拿不到大小时回退 GET Range: bytes=0-0。
+ * 优先 GET Range: bytes=0-0（响应体仅 1 字节，服务器立即 end/flush，
+ * 避免 HEAD 在部分服务器上因 body 抑制导致 headers 迟迟不冲刷）；
+ * GET 不可用时回退 HEAD。
  */
 export async function probe(
   url: string,
@@ -84,7 +86,36 @@ export async function probe(
 ): Promise<RangeCheckResult> {
   const timeout = options.connectTimeout ?? 10_000;
 
-  // 1) HEAD
+  // 1) GET Range: bytes=0-0
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeout);
+    try {
+      const res = await fetch(url, {
+        redirect: 'follow',
+        signal: combineSignals(controller.signal, options.signal),
+        headers: { Range: 'bytes=0-0', ...options.headers },
+      });
+      if (res.status >= 400) {
+        // 4xx/5xx 不能直接判死（可能只是该区间故障）→ 落到 HEAD 回退再探
+        (res.body as Readable | null)?.destroy();
+      } else if (res.status === 206) {
+        const total = parseContentRangeTotal(res.headers.get('content-range'));
+        (res.body as Readable | null)?.destroy();
+        return { supportsRange: true, contentLength: total, acceptRanges: 'bytes' };
+      } else {
+        const contentLength = parseContentLength(res.headers.get('content-length'));
+        (res.body as Readable | null)?.destroy();
+        return { supportsRange: false, contentLength, acceptRanges: undefined };
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch {
+    // 继续回退
+  }
+
+  // 2) HEAD 回退
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeout);
@@ -117,37 +148,10 @@ export async function probe(
       clearTimeout(timer);
     }
   } catch {
-    // 继续回退
-  }
-
-  // 2) GET Range: bytes=0-0
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeout);
-    try {
-      const res = await fetch(url, {
-        redirect: 'follow',
-        signal: combineSignals(controller.signal, options.signal),
-        headers: { Range: 'bytes=0-0', ...options.headers },
-      });
-      if (res.status >= 400) {
-        (res.body as Readable | null)?.destroy();
-        return { supportsRange: false };
-      }
-      if (res.status === 206) {
-        const total = parseContentRangeTotal(res.headers.get('content-range'));
-        (res.body as Readable | null)?.destroy();
-        return { supportsRange: true, contentLength: total, acceptRanges: 'bytes' };
-      }
-      const contentLength = parseContentLength(res.headers.get('content-length'));
-      (res.body as Readable | null)?.destroy();
-      return { supportsRange: false, contentLength, acceptRanges: undefined };
-    } finally {
-      clearTimeout(timer);
-    }
-  } catch {
     return { supportsRange: false };
   }
+
+  return { supportsRange: false };
 }
 
 /**

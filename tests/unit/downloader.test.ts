@@ -43,7 +43,7 @@ describe('download: chunked (Range supported)', () => {
       output,
       options: {
         chunks: 4,
-        minChunkSize: 64 * 1024,
+        minSliceSize: 16 * 1024,
         primaryWarmupTime: 0,
         retries: 0,
         onProgress: (p) => progressCalls.push(p.percentage),
@@ -75,7 +75,7 @@ describe('download: chunked (Range supported)', () => {
       mirrors: [`${mirror.baseUrl}/out.bin`],
       options: {
         chunks: 4,
-        minChunkSize: 64 * 1024,
+        minSliceSize: 16 * 1024,
         primaryWarmupTime: 0,
         retries: 0,
         sizeThreshold: 0, // 允许小文件也启动镜像 / allow mirrors for small files
@@ -195,7 +195,7 @@ describe('download: checksum', () => {
       output,
       options: {
         chunks: 4,
-        minChunkSize: 64 * 1024,
+        minSliceSize: 16 * 1024,
         primaryWarmupTime: 0,
         retries: 0,
         checksum: sha256(SMALL),
@@ -271,7 +271,7 @@ describe('download: slow-source replacement', () => {
       mirrors: [`${fastMirror.baseUrl}/out.bin`],
       options: {
         chunks: 8,
-        minChunkSize: 128 * 1024,
+        minSliceSize: 16 * 1024,
         primaryWarmupTime: 0,
         retries: 0,
         sizeThreshold: 0,
@@ -327,6 +327,45 @@ describe('download: input validation', () => {
     await expect(
       download({ url: `${s.baseUrl}/x`, output: path.join(dir, 'o'), options: { chunks: 0 } })
     ).rejects.toThrow(/chunks/);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe('download: mirror url dedupe', () => {
+  it('ignores mirrors identical to the primary', async () => {
+    const s = await createTestServer({ content: SMALL, supportRange: true });
+    servers.push(s);
+    const dir = makeTempDir();
+    const result = await download({
+      url: `${s.baseUrl}/out.bin`,
+      output: path.join(dir, 'out.bin'),
+      mirrors: [`${s.baseUrl}/out.bin`, `${s.baseUrl}/out.bin`],
+      options: { primaryWarmupTime: 0, sizeThreshold: 0 },
+    });
+    // 镜像与主源重复 → 全部忽略，只剩主源
+    expect(result.sources.map((x) => x.id)).toEqual(['primary']);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('dedupes duplicate mirrors and keeps distinct ones in order', async () => {
+    const s1 = await createTestServer({ content: SMALL, supportRange: true });
+    const s2 = await createTestServer({ content: SMALL, supportRange: true });
+    servers.push(s1, s2);
+    const dir = makeTempDir();
+    const result = await download({
+      url: `${s1.baseUrl}/out.bin`,
+      output: path.join(dir, 'out.bin'),
+      // 重复的 s1 被忽略；镜像与主源重复也被忽略
+      mirrors: [`${s1.baseUrl}/out.bin`, `${s2.baseUrl}/out.bin`, `${s2.baseUrl}/out.bin`],
+      options: {
+        primaryWarmupTime: 0,
+        sizeThreshold: 0,
+        speedThreshold: 512 * 1024,
+        fastPrimaryThreshold: 1024 * 1024 * 1024,
+      },
+    });
+    expect(result.sources.map((x) => x.id)).toEqual(['primary', 'mirror-0']);
+    expect(result.sources[1].url).toBe(`${s2.baseUrl}/out.bin`);
     fs.rmSync(dir, { recursive: true, force: true });
   });
 });

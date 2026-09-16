@@ -25,6 +25,8 @@ export { SpeedMonitor } from './speed/speed-monitor.js';
 export {
   generateShortHash,
   getTempFileName,
+  getRangeTempFileName,
+  getRangeStartFromTemp,
   getMergedTempFileName,
   getTempDir,
   isTempFile,
@@ -32,6 +34,11 @@ export {
   getHashFromTemp,
 } from './utils/hash.js';
 export { calculateChecksum, validateFile, getFileSize, fileExists } from './utils/validator.js';
+
+// 展示 / display（进度渲染与格式化）
+export { ProgressRenderer } from './render.js';
+export type { ProgressRendererOptions } from './render.js';
+export { formatBytes, formatSpeed, formatTime } from './format.js';
 
 // 类型 Types
 export type {

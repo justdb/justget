@@ -34,10 +34,10 @@ export interface DownloadConfig {
   replaceCheckInterval?: number;
   /** Number of chunks or 'auto' (default: 'auto') */
   chunks?: number | 'auto';
-  /** Chunk size in bytes or 'auto' (default: 'auto') */
-  chunkSize?: number | 'auto';
-  /** Minimum chunk size in bytes (default: 1048576) */
-  minChunkSize?: number;
+  /** 租约最小切分粒度（剩余 < 2×minSlice 不切；兼接管/替换阈值，默认 4MB） */
+  minSliceSize?: number;
+  /** 碾过判定比例：对方速度 < 本方速度 × 该比例时接管（默认 0.5） */
+  overtakeSpeedRatio?: number;
   /** Retry count per source (default: 3) */
   retries?: number;
   /** Retry delay in milliseconds (default: 2000) */
@@ -92,6 +92,16 @@ export interface SourceProgress {
   speed: number;
   /** Source status */
   status: SourceStatus;
+  /**
+   * 该源已完成贡献的字节区间（end 为含端字节，按文件绝对位置）
+   * byte ranges completed by this source (end-inclusive, absolute file offsets)
+   */
+  completedRanges?: Array<{ start: number; end: number }>;
+  /**
+   * 该源正在下载的区间及已写字节（end 为含端字节；end <= 0 表示总长未知）
+   * in-flight range with bytes written so far (end-inclusive; end <= 0 = unknown length)
+   */
+  activeRange?: { start: number; end: number; downloaded: number };
 }
 
 /**

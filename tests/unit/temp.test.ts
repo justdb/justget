@@ -8,7 +8,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import {
   cleanupOldTempFiles,
-  buildChunkTempPaths,
+  buildLeaseTempPath,
   findResumableMerged,
   mergeChunks,
   commitMerged,
@@ -29,30 +29,29 @@ afterEach(() => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-describe('buildChunkTempPaths', () => {
-  it('creates N paths inside the output directory', () => {
-    const paths = buildChunkTempPaths(output, 4);
-    expect(paths).toHaveLength(4);
-    for (const p of paths) {
-      expect(path.dirname(p.tempPath)).toBe(dir);
-      expect(fs.existsSync(p.tempPath)).toBe(false);
-    }
+describe('buildLeaseTempPath', () => {
+  it('builds a deterministic path inside the output directory keyed by start', () => {
+    const p = buildLeaseTempPath(output, 1024);
+    expect(path.dirname(p)).toBe(dir);
+    expect(p).toContain('-r1024');
+    expect(fs.existsSync(p)).toBe(false);
+    expect(buildLeaseTempPath(output, 1024)).toBe(p);
   });
 });
 
 describe('mergeChunks', () => {
   it('merges chunks in index order even if given out of order', async () => {
     const chunks = [
-      { index: 2, data: Buffer.from('ccc') },
-      { index: 0, data: Buffer.from('aaa') },
-      { index: 1, data: Buffer.from('bbb') },
+      { start: 200, end: 299, data: Buffer.from('ccc') },
+      { start: 0, end: 99, data: Buffer.from('aaa') },
+      { start: 100, end: 199, data: Buffer.from('bbb') },
     ];
     const merged = path.join(dir, 'merged.bin');
     for (const c of chunks) {
-      fs.writeFileSync(path.join(dir, `chunk-${c.index}`), c.data);
+      fs.writeFileSync(path.join(dir, `chunk-${c.start}`), c.data);
     }
     await mergeChunks(
-      chunks.map((c) => ({ index: c.index, tempPath: path.join(dir, `chunk-${c.index}`) })),
+      chunks.map((c) => ({ start: c.start, end: c.end, tempPath: path.join(dir, `chunk-${c.start}`) })),
       merged
     );
     expect(fs.readFileSync(merged).toString()).toBe('aaabbbccc');
@@ -61,7 +60,7 @@ describe('mergeChunks', () => {
   it('throws when a chunk file is missing', async () => {
     const merged = path.join(dir, 'merged.bin');
     await expect(
-      mergeChunks([{ index: 0, tempPath: path.join(dir, 'nope') }], merged)
+      mergeChunks([{ start: 0, end: 2, tempPath: path.join(dir, 'nope') }], merged)
     ).rejects.toThrow();
   });
 });
@@ -143,7 +142,7 @@ describe('cleanupOldTempFiles', () => {
 
 describe('removeNonMergedTempFiles', () => {
   it('removes chunk temp files but keeps the merged file', () => {
-    const chunk = buildChunkTempPaths(output, 2)[0].tempPath;
+    const chunk = buildLeaseTempPath(output, 0);
     const merged = path.join(dir, getMergedTempFileName(output));
     fs.writeFileSync(chunk, 'x');
     fs.writeFileSync(merged, 'y');

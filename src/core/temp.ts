@@ -10,13 +10,15 @@ import {
   generateShortHash,
   getMergedTempFileName,
   getOriginalFromTemp,
-  getTempFileName,
+  getRangeTempFileName,
   isTempFile,
 } from '../utils/hash.js';
 import { TEMP_FILE_CONFIG } from '../config.js';
 
-export interface ChunkFile {
-  index: number;
+export interface LeaseFile {
+  start: number;
+  /** 含端字节 / inclusive end offset */
+  end: number;
   tempPath: string;
 }
 
@@ -49,22 +51,12 @@ export function cleanupOldTempFiles(targetPath: string): void {
 }
 
 /**
- * 生成该输出文件的所有临时文件路径
- * Build temp file paths for every chunk of the output
+ * 生成区间租约临时文件路径（按区间起点命名）
+ * Build temp file path for a lease keyed by its start offset
  */
-export function buildChunkTempPaths(
-  output: string,
-  chunkCount: number
-): { index: number; tempPath: string }[] {
+export function buildLeaseTempPath(output: string, start: number): string {
   const dir = path.dirname(path.resolve(output));
-  const paths: { index: number; tempPath: string }[] = [];
-  for (let index = 0; index < chunkCount; index++) {
-    paths.push({
-      index,
-      tempPath: path.join(dir, getTempFileName(output, 'chunk', index)),
-    });
-  }
-  return paths;
+  return path.join(dir, getRangeTempFileName(output, start));
 }
 
 /**
@@ -85,22 +77,27 @@ export function findResumableMerged(output: string, expectedSize?: number): stri
 }
 
 /**
- * 按 index 顺序合并分块临时文件到 merged 临时文件
- * Merge chunk temp files (ordered by index) into one merged temp file
+ * 按 start 顺序合并区间临时文件到 merged 临时文件
+ * Merge lease temp files (ordered by start offset) into one merged temp file
+ *
+ * 每段按租约长度精确读取：写入端极端情况下（resize 后 drain 卡顿）可能
+ * 越界多写几个 buffer，超出租约边界的字节在此被忽略，不会污染相邻段。
  *
  * 手动泵数据而非复用 pipeline({end:false})，避免在同一个写流上累积监听器
  * manual pump avoids listener accumulation from repeated pipeline({end:false}) calls
  */
-export async function mergeChunks(chunkFiles: ChunkFile[], mergedPath: string): Promise<void> {
-  const ordered = [...chunkFiles].sort((a, b) => a.index - b.index);
+export async function mergeChunks(leaseFiles: LeaseFile[], mergedPath: string): Promise<void> {
+  const ordered = [...leaseFiles].sort((a, b) => a.start - b.start);
   const out = fs.createWriteStream(mergedPath, { flags: 'w' });
   let outError: Error | undefined;
   out.on('error', (e) => {
     outError = e;
   });
   try {
-    for (const chunk of ordered) {
-      const src = fs.createReadStream(chunk.tempPath);
+    for (const lease of ordered) {
+      // 按租约长度精确读取，越界写入的字节被忽略 / read exactly lease length, ignore over-writes
+      const expected = lease.end - lease.start + 1;
+      const src = fs.createReadStream(lease.tempPath, { end: expected - 1 });
       for await (const data of src) {
         if (outError) throw outError;
         if (!out.write(data)) await once(out, 'drain');

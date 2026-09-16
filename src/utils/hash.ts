@@ -68,6 +68,12 @@ export function isTempFile(filePath: string): boolean {
 const CHUNK_TEMP_RE = /^\.justget-(.+)-([0-9a-f]{5,})-([^-]+)-(\d+)(\.[^.]*)?$/;
 
 /**
+ * 区间租约临时文件：.justget-{name}-{hash}-r{start}{ext}
+ * Range-lease temp file pattern
+ */
+const RANGE_TEMP_RE = /^\.justget-(.+)-([0-9a-f]{5,})-r(\d+)(\.[^.]*)?$/;
+
+/**
  * merged 临时文件：.justget-{name}-{hash}.merged{ext}
  * Merged temp file pattern
  */
@@ -79,6 +85,8 @@ const MERGED_TEMP_RE = /^\.justget-(.+)-([0-9a-f]{5,})\.merged(\.[^.]*)?$/;
  */
 export function getOriginalFromTemp(tempPath: string): string {
   const basename = path.basename(tempPath);
+  const rangeMatch = RANGE_TEMP_RE.exec(basename);
+  if (rangeMatch) return rangeMatch[1] + (rangeMatch[4] ?? '');
   const chunkMatch = CHUNK_TEMP_RE.exec(basename);
   if (chunkMatch) return chunkMatch[1] + (chunkMatch[5] ?? '');
   const mergedMatch = MERGED_TEMP_RE.exec(basename);
@@ -92,9 +100,34 @@ export function getOriginalFromTemp(tempPath: string): string {
  */
 export function getHashFromTemp(tempPath: string): string | null {
   const basename = path.basename(tempPath);
+  const rangeMatch = RANGE_TEMP_RE.exec(basename);
+  if (rangeMatch) return rangeMatch[2];
   const chunkMatch = CHUNK_TEMP_RE.exec(basename);
   if (chunkMatch) return chunkMatch[2];
   const mergedMatch = MERGED_TEMP_RE.exec(basename);
   if (mergedMatch) return mergedMatch[2];
   return null;
+}
+
+/**
+ * 区间租约临时文件名：.justget-{name}-{hash}-r{start}{ext}
+ * 以区间起点命名，切分/接管/跨会话恢复时确定性可解析
+ * Range-lease temp name keyed by start offset (deterministic for splits & resume)
+ */
+export function getRangeTempFileName(originalName: string, start: number): string {
+  const basename = path.basename(originalName);
+  const ext = path.extname(originalName);
+  const nameWithoutExt = ext ? basename.slice(0, -ext.length) : basename;
+  const hash = generateShortHash(originalName);
+
+  return `${TEMP_FILE_CONFIG.prefix}${nameWithoutExt}-${hash}-r${start}${ext}`;
+}
+
+/**
+ * 从区间临时文件名解析起点（非区间文件返回 null）
+ * Parse start offset from a range temp file name (null if not a range temp)
+ */
+export function getRangeStartFromTemp(tempPath: string): number | null {
+  const match = RANGE_TEMP_RE.exec(path.basename(tempPath));
+  return match ? parseInt(match[3], 10) : null;
 }

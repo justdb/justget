@@ -20,8 +20,6 @@ describe('DEFAULT_CONFIG', () => {
     expect(DEFAULT_CONFIG.minReplaceTime).toBe(30000);
     expect(DEFAULT_CONFIG.replaceCheckInterval).toBe(10000);
     expect(DEFAULT_CONFIG.chunks).toBe('auto');
-    expect(DEFAULT_CONFIG.chunkSize).toBe('auto');
-    expect(DEFAULT_CONFIG.minChunkSize).toBe(1048576);
     expect(DEFAULT_CONFIG.retries).toBe(3);
     expect(DEFAULT_CONFIG.retryDelay).toBe(2000);
     expect(DEFAULT_CONFIG.timeout).toBe(300000);
@@ -68,10 +66,7 @@ describe('validateConfig', () => {
 
   it('rejects zero/negative chunk counts and sizes', () => {
     expect(() => validateConfig({ chunks: 0 })).toThrow(/chunks/);
-    expect(() => validateConfig({ chunkSize: 0 })).toThrow(/chunkSize/);
-    expect(() => validateConfig({ minChunkSize: 0 })).toThrow(/minChunkSize/);
     expect(() => validateConfig({ chunks: 'auto' })).not.toThrow();
-    expect(() => validateConfig({ chunkSize: 'auto' })).not.toThrow();
   });
 
   it('rejects unknown checksum algorithms', () => {

@@ -35,7 +35,8 @@ justget https://github.com/xxx/releases/download/v1.0/file.zip \
 ## ✨ 特性 / Features
 
 - 🔀 **多源竞速** / Multi-source racing — 主站 + 多镜像同时下载，自动选择最快源
-- 🧩 **分块下载** / Chunked download — 大文件分块并行，充分利用带宽
+- 🧩 **租约式动态切分** / Lease-based dynamic splitting — 主源一次请求全文件，副本加入时从最慢源切走剩余区间后半；连接数少、不重下已有数据
+- 📊 **实时进度** / Live progress — 终端多行进度：编号源、按文件位置渲染的进度条（仅 TTY，`--quiet` 可静音）
 - 📊 **智能调度** / Intelligent scheduling — 按速度、文件大小动态调整策略
 - 🛡️ **容错机制** / Fault tolerance — 单源失败不影响整体下载
 - 🧮 **平滑测速** / EWMA speed — 指数加权移动平均，速度估计更稳定
@@ -49,7 +50,7 @@ justget https://github.com/xxx/releases/download/v1.0/file.zip \
 | 分块策略（chunk size / ranges） | ✅ 已完成 |
 | 速度监控（EWMA / 瞬时 / 平均 / 峰值） | ✅ 已完成 |
 | 临时文件命名、文件校验（checksum） | ✅ 已完成 |
-| **核心下载器 `download()`**（探测→分块→预热→决策→竞速→替换→合并→校验） | ✅ 已完成（真实下载验证通过） |
+| **核心下载器 `download()`**（探测→初始租约→预热→决策→切分/接管→替换→合并→校验） | ✅ 已完成（真实下载验证通过） |
 | CLI 接入 `download()` | ✅ 已完成 |
 
 已通过的验证场景 / Verified scenarios:
@@ -153,9 +154,9 @@ await download({
 | `options.sizeThreshold` | `number` | `52428800` | 文件大小阈值 B，小于此值不启动镜像 / Size threshold |
 | `options.minReplaceTime` | `number` | `30000` | 慢源替换最短等待时间 ms / Min time before replacement |
 | `options.replaceCheckInterval` | `number` | `10000` | 源替换检查间隔 ms / Replacement check interval |
-| `options.chunks` | `number \| 'auto'` | `'auto'` | 分块数量 / Chunk count |
-| `options.chunkSize` | `number \| 'auto'` | `'auto'` | 分块大小 B / Chunk size |
-| `options.minChunkSize` | `number` | `1048576` | 最小分块大小 B / Min chunk size |
+| `options.chunks` | `number \| 'auto'` | `'auto'` | 最大租约（区间）数上限 / Max lease count |
+| `options.minSliceSize` | `number` | `4194304` | 最小切分粒度 B，兼接管阈值 / Min slice size & takeover threshold |
+| `options.overtakeSpeedRatio` | `number` | `0.5` | 碾过判定：对方速度 < 本方 × 该比例时接管 / Overtake speed ratio |
 | `options.retries` | `number` | `3` | 每源重试次数 / Retries per source |
 | `options.retryDelay` | `number` | `2000` | 重试间隔 ms / Retry delay |
 | `options.timeout` | `number` | `300000` | 下载超时 ms / Download timeout |
@@ -227,9 +228,10 @@ justget <url> [options]
 | `--min-size <bytes>` | number | `52428800` | 文件小于此大小不启动镜像 / Size threshold |
 | `--min-replace-time <ms>` | number | `30000` | 慢源替换最短等待 / Min replace time |
 | `--replace-check-interval <ms>` | number | `10000` | 替换检查间隔 / Check interval |
-| `--chunks <n>` | number\|auto | `auto` | 分块数量 / Chunk count |
-| `--chunk-size <bytes>` | number\|auto | `auto` | 分块大小 / Chunk size |
-| `--min-chunk-size <bytes>` | number | `1048576` | 最小分块大小 / Min chunk size |
+| `--chunks <n>` | number\|auto | `auto` | 最大区间数 / Max lease count |
+| `--chunk-size <bytes>` | number\|auto | `auto` | 最小切分粒度 / Min slice size |
+| `--no-progress` | — | — | 关闭进度显示 / Disable progress |
+| `-q, --quiet` | — | — | 静音模式：不显示进度与源汇总 / Quiet mode |
 | `--retries <n>` | number | `3` | 每源重试次数 / Retries |
 | `--retry-delay <ms>` | number | `2000` | 重试间隔 / Retry delay |
 | `--timeout <ms>` | number | `300000` | 下载超时 / Timeout |
@@ -273,8 +275,9 @@ warmup      to start         + mirrors      sources         verify, clean
 ```
 
 - **启动镜像条件 / When mirrors start**：主站速度低于 `speedThreshold`，且文件大于 `sizeThreshold`，且主站速度低于 `fastPrimaryThreshold`；主站立即失败（4xx/5xx 或网络错误）时无条件提前启动镜像。
-- **分块分配 / Chunk allocation**：主源从分块池头部取块、镜像从尾部取块（主源优先持有前段），合并时按 index 顺序拼接。
-- **慢源替换 / Slow-source replacement**：下载超过 `minReplaceTime` 后每 `replaceCheckInterval` 评估一次，连续 `slowChecks` 次低于快源 1/3 速度的慢源被中止、其未完成分块交还池子。
+- **租约切分 / Lease splitting**：主源一次 Range 请求整个文件；副本加入时，从「预计完成最晚」租约的剩余区间后半切一段给新副本（切分点按实际写入位置计算，不重下已有前缀）。合并时按位置排序并校验区间连续覆盖。
+- **右邻碾过 / Overtake**：源写完自己的区间后，若右邻明显慢（速度 < 本方 × `overtakeSpeedRatio`）且已写不足 `minSliceSize`，直接中止右邻并从其已写位置接管续写；否则领取空闲区间；否则休眠等待。
+- **慢源替换 / Slow-source replacement**：下载超过 `minReplaceTime` 后每 `replaceCheckInterval` 评估一次，连续 `slowChecks` 次低于最快源 1/3 速度的慢源被中止，其区间（含已写部分文件）进入空闲池，快源完成后无缝接管续写。
 - **不支持 Range 时 / No Range support**：主站与镜像整文件同时下载，先完成者胜出。
 - **校验 / Validation**：指定 `checksum` 时，合并后校验整个文件。
 
@@ -282,7 +285,7 @@ warmup      to start         + mirrors      sources         verify, clean
 
 ## 🗂️ 临时文件 / Temporary Files
 
-命名格式 / Naming: `.justget-{basename}-{hash}-{source}-{chunk}.{ext}`
+命名格式 / Naming: `.justget-{basename}-{hash}-r{start}.{ext}`（按区间起点 / keyed by range start）
 
 - 下载完成后自动清理 / cleaned after completion
 - 异常中断可断点续传（>=90% 完整时）/ resume support

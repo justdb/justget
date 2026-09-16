@@ -24,8 +24,8 @@ export const DEFAULT_CONFIG: DefaultConfig = {
   minReplaceTime: 30000,            // 30 seconds
   replaceCheckInterval: 10000,      // 10 seconds
   chunks: 'auto',
-  chunkSize: 'auto',
-  minChunkSize: 1048576,            // 1 MB
+  minSliceSize: 4 * 1024 * 1024,    // 4 MB：租约最小切分粒度兼接管阈值
+  overtakeSpeedRatio: 0.5,          // 对方速度 < 本方一半时碾过接管
   retries: 3,
   retryDelay: 2000,
   timeout: 300000,                  // 5 minutes
@@ -173,12 +173,15 @@ export function validateConfig(config: DownloadConfig): void {
     throw new Error('chunks must be at least 1');
   }
 
-  if (config.chunkSize !== undefined && typeof config.chunkSize === 'number' && config.chunkSize < 1) {
-    throw new Error('chunkSize must be at least 1');
+  if (config.minSliceSize !== undefined && config.minSliceSize < 1) {
+    throw new Error('minSliceSize must be at least 1');
   }
 
-  if (config.minChunkSize !== undefined && config.minChunkSize < 1) {
-    throw new Error('minChunkSize must be at least 1');
+  if (
+    config.overtakeSpeedRatio !== undefined &&
+    (config.overtakeSpeedRatio <= 0 || config.overtakeSpeedRatio >= 1)
+  ) {
+    throw new Error('overtakeSpeedRatio must be in (0, 1)');
   }
 
   if (config.retries !== undefined && config.retries < 0) {
