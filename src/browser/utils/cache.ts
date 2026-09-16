@@ -1,13 +1,14 @@
 /**
- * 下载源缓存：记住哪个源上次下载成功，下次优先使用（localStorage）
+ * Source cache: remembers which source succeeded last time and prefers it (localStorage)
  *
- * 原理：对资源 URL 做哈希，在 localStorage 中记录成功下载的镜像地址。
- * 下次下载同一资源时，把成功过的镜像提为主站，跳过慢速源。
+ * How it works: hash the resource URL and store the mirror that succeeded in
+ * localStorage; on the next download of the same resource, promote that mirror
+ * to primary and skip the slow source.
  *
- * 存储：localStorage
+ * Storage: localStorage
  *   key:   justget:cache:<resourceHash>
  *   value: { bestUrl, timestamp, successCount }
- *   7 天自动过期
+ *   entries auto-expire after 7 days
  */
 
 const STORAGE_PREFIX = 'justget:cache:';
@@ -19,7 +20,7 @@ export interface CachedSource {
   successCount: number;
 }
 
-/** 生成缓存 key */
+/** Build a cache key */
 export function cacheKey(resourceUrl: string): string {
   try {
     const u = new URL(resourceUrl);
@@ -29,7 +30,7 @@ export function cacheKey(resourceUrl: string): string {
   }
 }
 
-/** 存：记录哪个源下载成功了 */
+/** Write: record which source downloaded successfully */
 export function saveBestSource(resourceUrl: string, successfulUrl: string): void {
   try {
     const key = cacheKey(resourceUrl);
@@ -40,10 +41,10 @@ export function saveBestSource(resourceUrl: string, successfulUrl: string): void
       successCount: (existing?.successCount ?? 0) + 1,
     };
     localStorage.setItem(key, JSON.stringify(entry));
-  } catch { /* localStorage 不可用时静默 */ }
+  } catch { /* silent when localStorage is unavailable */ }
 }
 
-/** 读：获取上次成功下载的源 */
+/** Read: the source that succeeded last time */
 export function loadBestSource(resourceUrl: string): string | null {
   try {
     const key = cacheKey(resourceUrl);
@@ -58,8 +59,8 @@ export function loadBestSource(resourceUrl: string): string | null {
 }
 
 /**
- * 检查是否有之前成功过的镜像，有则与主站交换位置
- * 下次下载时，成功过的镜像直接当主站用，不用等预热
+ * If a previously successful mirror exists, swap it with the primary so the
+ * next download uses it directly without waiting for warmup.
  */
 export function prioritizeMirrors(
   primaryUrl: string,
@@ -78,12 +79,12 @@ export function prioritizeMirrors(
   return { primaryUrl, mirrors };
 }
 
-/** 记录成功下载的源 */
+/** Record a successful download source */
 export function recordSuccess(resourceUrl: string, successfulUrl: string): void {
   saveBestSource(resourceUrl, successfulUrl);
 }
 
-// ---- 内部 ----
+// ---- internal ----
 
 function loadEntry(key: string): CachedSource | null {
   const raw = localStorage.getItem(key);

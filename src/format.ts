@@ -1,9 +1,9 @@
 /**
- * 展示格式化工具 / display formatting helpers
+ * display formatting helpers
  */
 
 /**
- * 字节数格式化（B/KB/MB/GB/TB）/ format byte count
+ * format byte count (B/KB/MB/GB/TB)
  */
 export function formatBytes(bytes: number): string {
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -19,7 +19,7 @@ export function formatBytes(bytes: number): string {
 }
 
 /**
- * 速度格式化 / format speed for display
+ * format speed for display
  */
 export function formatSpeed(bytesPerSecond: number): string {
   const units = ['B', 'KB', 'MB', 'GB'];
@@ -35,7 +35,7 @@ export function formatSpeed(bytesPerSecond: number): string {
 }
 
 /**
- * 时长格式化 / format time for display
+ * format time for display
  */
 export function formatTime(milliseconds: number): string {
   const seconds = Math.ceil(milliseconds / 1000);

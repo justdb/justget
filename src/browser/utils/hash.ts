@@ -1,25 +1,25 @@
+import { t } from '../../i18n.js';
 /**
- * 基于 Web Crypto API 的哈希工具
- * Hash utilities using Web Crypto API (替代 Node.js crypto.createHash)
+ * Hash utilities using the Web Crypto API (replaces Node.js crypto.createHash)
  *
- * 非安全上下文（http 非 localhost）下 crypto.subtle 不可用，
- * 内置纯 JS SHA-256 fallback（FIPS 180-4），保证 SHA-256 校验始终可用。
+ * crypto.subtle is unavailable outside secure contexts (http non-localhost);
+ * a pure JS SHA-256 fallback (FIPS 180-4) keeps checksum validation working.
  */
 
 /**
- * 计算数据的哈希值
- * - 安全上下文：Web Crypto API（SHA-1/256/512）
- * - 非安全上下文：纯 JS SHA-256 fallback（sha256 可用，其余抛错提示）
+ * Hash a payload.
+ * - Secure context: Web Crypto API (SHA-1/256/512)
+ * - Insecure context: pure JS SHA-256 fallback (sha256 only; others throw)
  */
 export async function digest(
   data: Uint8Array,
   algorithm: 'md5' | 'sha1' | 'sha256' | 'sha512' = 'sha256'
 ): Promise<string> {
   if (algorithm === 'md5') {
-    throw new Error('MD5 不被 Web Crypto API 支持，请用 SHA-256 替代');
+    throw new Error(t('MD5 is not supported by the Web Crypto API; use SHA-256 instead'));
   }
 
-  // 检测 WebCrypto 可用性；不可用或调用失败 → 纯 JS fallback
+  // Detect WebCrypto availability; fall back to pure JS if missing or failing
   try {
     if (typeof crypto === 'undefined' || !crypto.subtle || !crypto.subtle.digest) {
       throw new Error('WebCrypto unavailable');
@@ -33,22 +33,22 @@ export async function digest(
   } catch {
     if (algorithm === 'sha256') return sha256Digest(data);
     throw new Error(
-      '非安全上下文：WebCrypto 不可用，纯 JS fallback 仅支持 sha256；请改用 sha256'
+      t('Insecure context: WebCrypto unavailable; the pure JS fallback only supports sha256')
     );
   }
 }
 
-/** Uint8Array → hex 字符串 */
+/** Uint8Array -> hex string */
 export function hexFromBytes(bytes: Uint8Array): string {
   return Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 /**
- * 纯 JS SHA-256（FIPS 180-4）
- * 用于非安全上下文（http 非 localhost / 无 crypto.subtle）时的校验兜底
+ * Pure JS SHA-256 (FIPS 180-4), used as the checksum fallback in insecure
+ * contexts (http non-localhost / no crypto.subtle)
  */
 export function sha256Digest(data: Uint8Array): string {
-  // 64 轮常量（前 64 素数的立方根小数部分）
+  // 64 round constants (fractional parts of the cube roots of the first 64 primes)
   const K = new Uint32Array([
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
     0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
@@ -61,13 +61,13 @@ export function sha256Digest(data: Uint8Array): string {
   ]);
 
   const len = data.length;
-  // 填充：0x80 + 零填充 + 64 位大端长度，使总长 ≡ 0 (mod 64)
+  // padding: 0x80 + zeros + 64-bit big-endian length so total length ≡ 0 (mod 64)
   const totalLen = ((len + 8 >> 6) + 1) * 64;
   const msg = new Uint8Array(totalLen);
   msg.set(data);
   msg[len] = 0x80;
 
-  // 64 位位长度（大端）；len < 2^53 时精确
+  // 64-bit big-endian bit length; exact while len < 2^53
   const bitLength = len * 8;
   const lenHi = Math.floor(bitLength / 0x100000000);
   const lenLo = bitLength % 0x100000000;
@@ -80,7 +80,7 @@ export function sha256Digest(data: Uint8Array): string {
   be64(lenHi, totalLen - 8);
   be64(lenLo, totalLen - 4);
 
-  // 初始 H（前 8 素数的平方根小数部分）
+  // initial H (square roots of the first 8 primes)
   const H = new Uint32Array([
     0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
     0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
@@ -90,7 +90,7 @@ export function sha256Digest(data: Uint8Array): string {
   const rotr = (x: number, n: number): number => (x >>> n) | (x << (32 - n));
 
   for (let off = 0; off < totalLen; off += 64) {
-    // 消息调度
+    // message schedule
     for (let i = 0; i < 16; i++) {
       const o = off + i * 4;
       w[i] = (msg[o] << 24) | (msg[o + 1] << 16) | (msg[o + 2] << 8) | msg[o + 3];
@@ -121,7 +121,7 @@ export function sha256Digest(data: Uint8Array): string {
     H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
   }
 
-  // 大端序输出（SHA-256 规范，Uint32Array.buffer 在 x86 上小端）
+  // big-endian output (SHA-256 spec; Uint32Array.buffer is little-endian on x86)
   const out = new Uint8Array(32);
   for (let i = 0; i < 8; i++) {
     out[i * 4] = (H[i] >>> 24) & 0xff;
@@ -132,7 +132,7 @@ export function sha256Digest(data: Uint8Array): string {
   return hexFromBytes(out);
 }
 
-/** 简单字符串哈希（FNV-1a 32-bit），用于缓存 key */
+/** Simple string hash (FNV-1a 32-bit) used for cache keys */
 export function generateShortHash(input: string, length: number = 8): string {
   let hash = 0x811c9dc5;
   for (let i = 0; i < input.length; i++) {

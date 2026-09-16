@@ -62,26 +62,26 @@ export function isTempFile(filePath: string): boolean {
 }
 
 /**
- * 分块临时文件：.justget-{name}-{hash}-{source}-{index}{ext}
+ * Legacy chunk temp file: .justget-{name}-{hash}-{source}-{index}{ext}
  * Chunk temp file pattern
  */
 const CHUNK_TEMP_RE = /^\.justget-(.+)-([0-9a-f]{5,})-([^-]+)-(\d+)(\.[^.]*)?$/;
 
 /**
- * 区间租约临时文件：.justget-{name}-{hash}-r{start}{ext}
+ * Range lease temp file: .justget-{name}-{hash}-r{start}{ext}
  * Range-lease temp file pattern
  */
 const RANGE_TEMP_RE = /^\.justget-(.+)-([0-9a-f]{5,})-r(\d+)(\.[^.]*)?$/;
 
 /**
- * merged 临时文件：.justget-{name}-{hash}.merged{ext}
+ * Merged temp file: .justget-{name}-{hash}.merged{ext}
  * Merged temp file pattern
  */
 const MERGED_TEMP_RE = /^\.justget-(.+)-([0-9a-f]{5,})\.merged(\.[^.]*)?$/;
 
 /**
  * Get base original filename from temp filename
- * 支持分块与 merged 两种格式 / supports both chunk and merged formats
+ * supports both chunk and merged formats
  */
 export function getOriginalFromTemp(tempPath: string): string {
   const basename = path.basename(tempPath);
@@ -96,7 +96,7 @@ export function getOriginalFromTemp(tempPath: string): string {
 
 /**
  * Extract hash from temp filename
- * 支持分块与 merged 两种格式 / supports both chunk and merged formats
+ * supports both chunk and merged formats
  */
 export function getHashFromTemp(tempPath: string): string | null {
   const basename = path.basename(tempPath);
@@ -110,8 +110,8 @@ export function getHashFromTemp(tempPath: string): string | null {
 }
 
 /**
- * 区间租约临时文件名：.justget-{name}-{hash}-r{start}{ext}
- * 以区间起点命名，切分/接管/跨会话恢复时确定性可解析
+ * Range-lease temp name keyed by start offset (deterministic for splits,
+ * takeovers and cross-session resume)
  * Range-lease temp name keyed by start offset (deterministic for splits & resume)
  */
 export function getRangeTempFileName(originalName: string, start: number): string {
@@ -124,7 +124,7 @@ export function getRangeTempFileName(originalName: string, start: number): strin
 }
 
 /**
- * 从区间临时文件名解析起点（非区间文件返回 null）
+ * Parse start offset from a range temp file name (null if not a range temp)
  * Parse start offset from a range temp file name (null if not a range temp)
  */
 export function getRangeStartFromTemp(tempPath: string): number | null {

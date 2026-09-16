@@ -1,9 +1,9 @@
 /**
- * 内存 buffer 工具（替代 Node.js fs）
+ * In-memory buffer utilities (replacement for Node.js fs)
  * In-memory buffer utilities
  */
 
-/** 合并多个 Uint8Array 为一个连续 Uint8Array */
+/** Concatenate several Uint8Arrays into one contiguous Uint8Array */
 export function concatBuffers(chunks: Uint8Array[]): Uint8Array {
   if (chunks.length === 0) return new Uint8Array(0);
   if (chunks.length === 1) return chunks[0];
@@ -14,7 +14,7 @@ export function concatBuffers(chunks: Uint8Array[]): Uint8Array {
   return result;
 }
 
-/** hex 字符串 → Uint8Array */
+/** hex string -> Uint8Array */
 export function hexToUint8Array(hex: string): Uint8Array {
   const normalized = hex.replace(/^0x/i, '');
   const result = new Uint8Array(normalized.length / 2);
@@ -23,7 +23,7 @@ export function hexToUint8Array(hex: string): Uint8Array {
   return result;
 }
 
-/** Uint8Array → hex 字符串 */
+/** Uint8Array -> hex string */
 export function uint8ArrayToHex(data: Uint8Array): string {
   return Array.from(data).map((b) => b.toString(16).padStart(2, '0')).join('');
 }

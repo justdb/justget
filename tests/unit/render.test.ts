@@ -5,6 +5,10 @@
 
 import { describe, it, expect } from 'vitest';
 import { ProgressRenderer } from '../../src/render.js';
+import { setLocale } from '../../src/i18n.js';
+
+// 断言基于英文文案，与运行环境 LANG 无关 / assertions assume English copy
+setLocale('en');
 import type { ProgressInfo, SourceProgress, SourceStatus } from '../../src/types.js';
 
 interface FakeStream {
@@ -70,9 +74,9 @@ describe('ProgressRenderer', () => {
       ])
     );
     const t1 = text();
-    expect(t1).toContain('[000] joined / 加入: http://a/file');
-    expect(t1).toContain('[001] joined / 加入: http://b/file');
-    expect(t1).toContain('[002] joined / 加入: http://c/file');
+    expect(t1).toContain('[000] joined: http://a/file');
+    expect(t1).toContain('[001] joined: http://b/file');
+    expect(t1).toContain('[002] joined: http://c/file');
 
     // 下一帧 mirror-0 失败退场 → 活跃行跳号（000 / 002）
     clear();
@@ -84,7 +88,7 @@ describe('ProgressRenderer', () => {
       ])
     );
     const t2 = text();
-    expect(t2).toContain('[001] failed / 失败  300 B');
+    expect(t2).toContain('[001] failed  300 B');
     // 进度区只剩活跃源：000 和 002，001 已消失
     expect(t2).toContain('  000  ');
     expect(t2).toContain('  002  ');
@@ -180,7 +184,7 @@ describe('ProgressRenderer', () => {
 
     // 帧稳定阶段：日志区完整保留、帧不堆积（总进度头只有一份）
     const midScreen = term.text();
-    expect(midScreen.match(/joined \/ 加入/g)).toHaveLength(2);
+    expect(midScreen.match(/joined:/g)).toHaveLength(2);
     expect(midScreen.match(/x\.bin +\d/g)).toHaveLength(1);
 
     r.complete();
@@ -189,7 +193,7 @@ describe('ProgressRenderer', () => {
     // 收尾后：完成行只出现一次，进度区已擦除，日志区仍完整
     const screen = term.text();
     expect(screen.match(/Download complete/g)).toHaveLength(1);
-    expect(screen.match(/joined \/ 加入/g)).toHaveLength(2);
+    expect(screen.match(/joined:/g)).toHaveLength(2);
     expect(screen.includes('x.bin')).toBe(false);
   });
 
@@ -259,7 +263,7 @@ describe('ProgressRenderer', () => {
     expect(text()).toBe('');
 
     r.complete();
-    expect(text()).toContain('✓ Download complete / 下载完成!');
+    expect(text()).toContain('✓ Download complete!');
   });
 
   it('prints source summary on complete', () => {
@@ -280,8 +284,8 @@ describe('ProgressRenderer', () => {
     const t = text();
     // 清区（上移 2 行）后打印完成行 + 源汇总
     expect(t).toContain('\x1b[2A');
-    expect(t).toContain('✓ Download complete / 下载完成!');
-    expect(t).toContain('[000] http://a  1000 B  1000.00 B/s  completed / 完成');
+    expect(t).toContain('✓ Download complete!');
+    expect(t).toContain('[000] http://a  1000 B  1000.00 B/s  completed');
   });
 
   it('prints failure via errStream', () => {
@@ -292,7 +296,7 @@ describe('ProgressRenderer', () => {
     r.render(progress([src('primary', 'http://a', 'active', 100, 1000)]));
     r.fail('boom');
     expect(stdout()).toContain('\x1b[2A');
-    expect(stderr()).toContain('✗ Download failed / 下载失败: boom');
+    expect(stderr()).toContain('✗ Download failed: boom');
   });
 
   it('omits the source summary in quiet mode', () => {
@@ -312,7 +316,7 @@ describe('ProgressRenderer', () => {
       ],
     });
     const t = text();
-    expect(t).toContain('✓ Download complete / 下载完成!');
+    expect(t).toContain('✓ Download complete!');
     expect(t).not.toContain('[000] http://a'); // 无源汇总
   });
 });

@@ -1,12 +1,13 @@
 /**
- * JustGet 默认配置
+ * JustGet default configuration
  * Default configuration for JustGet downloader
  */
 
 import type { DownloadConfig } from './types.js';
+import { t } from './i18n.js';
 
 /**
- * 默认配置中可被完整默认化的字段（回调与校验和由调用方提供）
+ * Fields that always have defaults; callbacks/checksum are caller-provided
  * Fields that always have defaults; callbacks/checksum are caller-provided
  */
 type DefaultConfig = Required<
@@ -24,8 +25,8 @@ export const DEFAULT_CONFIG: DefaultConfig = {
   minReplaceTime: 30000,            // 30 seconds
   replaceCheckInterval: 10000,      // 10 seconds
   chunks: 'auto',
-  minSliceSize: 4 * 1024 * 1024,    // 4 MB：租约最小切分粒度兼接管阈值
-  overtakeSpeedRatio: 0.5,          // 对方速度 < 本方一半时碾过接管
+  minSliceSize: 4 * 1024 * 1024,    // 4 MB: min lease slice size, also the takeover threshold
+  overtakeSpeedRatio: 0.5,          // overtake when the other is slower than half our speed
   retries: 3,
   retryDelay: 2000,
   timeout: 300000,                  // 5 minutes
@@ -96,9 +97,9 @@ export const TEMP_FILE_CONFIG = {
 export function isImmediateFailure(error: Error, httpStatus?: number): boolean {
   // Check HTTP status codes
   if (httpStatus !== undefined) {
-    // 所有 5xx（服务器错误）一律立即失败并切换镜像 / all 5xx: immediate handover
+    // all 5xx: immediate handover
     if (httpStatus >= 500) return true;
-    // 常见 4xx 按列表（429 限流不立即切换，重试有意义）/ listed 4xx (429 excluded)
+    // listed 4xx (429 excluded on purpose: retrying a rate limit makes sense)
     if (REPLACEMENT_CONFIG.immediateFailureHttp.includes(httpStatus)) {
       return true;
     }
@@ -142,60 +143,60 @@ export function mergeConfig(userConfig?: DownloadConfig): DownloadConfig {
  */
 export function validateConfig(config: DownloadConfig): void {
   if (config.primaryWarmupTime !== undefined && config.primaryWarmupTime < 0) {
-    throw new Error('primaryWarmupTime must be non-negative');
+    throw new Error(t('primaryWarmupTime must be non-negative'));
   }
 
   if (config.speedThreshold !== undefined && config.speedThreshold < 0) {
-    throw new Error('speedThreshold must be non-negative');
+    throw new Error(t('speedThreshold must be non-negative'));
   }
 
   if (config.fastPrimaryThreshold !== undefined && config.fastPrimaryThreshold < 0) {
-    throw new Error('fastPrimaryThreshold must be non-negative');
+    throw new Error(t('fastPrimaryThreshold must be non-negative'));
   }
 
   if (config.sizeThreshold !== undefined && config.sizeThreshold < 0) {
-    throw new Error('sizeThreshold must be non-negative');
+    throw new Error(t('sizeThreshold must be non-negative'));
   }
 
   if (config.minReplaceTime !== undefined && config.minReplaceTime < 0) {
-    throw new Error('minReplaceTime must be non-negative');
+    throw new Error(t('minReplaceTime must be non-negative'));
   }
 
   if (config.replaceCheckInterval !== undefined && config.replaceCheckInterval < 0) {
-    throw new Error('replaceCheckInterval must be non-negative');
+    throw new Error(t('replaceCheckInterval must be non-negative'));
   }
 
   if (config.connectTimeout !== undefined && config.connectTimeout < 0) {
-    throw new Error('connectTimeout must be non-negative');
+    throw new Error(t('connectTimeout must be non-negative'));
   }
 
   if (config.chunks !== undefined && typeof config.chunks === 'number' && config.chunks < 1) {
-    throw new Error('chunks must be at least 1');
+    throw new Error(t('chunks must be at least 1'));
   }
 
   if (config.minSliceSize !== undefined && config.minSliceSize < 1) {
-    throw new Error('minSliceSize must be at least 1');
+    throw new Error(t('minSliceSize must be at least 1'));
   }
 
   if (
     config.overtakeSpeedRatio !== undefined &&
     (config.overtakeSpeedRatio <= 0 || config.overtakeSpeedRatio >= 1)
   ) {
-    throw new Error('overtakeSpeedRatio must be in (0, 1)');
+    throw new Error(t('overtakeSpeedRatio must be in (0, 1)'));
   }
 
   if (config.retries !== undefined && config.retries < 0) {
-    throw new Error('retries must be non-negative');
+    throw new Error(t('retries must be non-negative'));
   }
 
   if (config.timeout !== undefined && config.timeout < 0) {
-    throw new Error('timeout must be non-negative');
+    throw new Error(t('timeout must be non-negative'));
   }
 
   if (
     config.checksumAlgorithm !== undefined &&
     !['md5', 'sha1', 'sha256', 'sha512'].includes(config.checksumAlgorithm)
   ) {
-    throw new Error(`Unsupported checksumAlgorithm: ${config.checksumAlgorithm}`);
+    throw new Error(`${t('Unsupported checksumAlgorithm')}: ${config.checksumAlgorithm}`);
   }
 }

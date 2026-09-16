@@ -1,15 +1,15 @@
 /**
- * JustGet 对外入口
+ * Public entry point of JustGet
  * Public entry point of JustGet
  */
 
-// 下载器（规划中 / planned）
+// planned
 export { download, Downloader } from './core/downloader.js';
 
-// 配置 Config
+// Config
 export { DEFAULT_CONFIG, mergeConfig, validateConfig, isImmediateFailure } from './config.js';
 
-// 分块策略 Chunk strategy
+// Chunk strategy helpers (legacy public utils)
 export {
   calculateChunkStrategy,
   calculateChunkSize,
@@ -17,11 +17,11 @@ export {
   createChunkRanges,
 } from './chunks/strategy.js';
 
-// 速度计算 Speed
+// Speed
 export { EWMA, calculateInstantSpeed, calculateAverageSpeed, getSpeedStats } from './speed/ewma.js';
 export { SpeedMonitor } from './speed/speed-monitor.js';
 
-// 工具 Utilities
+// Utilities
 export {
   generateShortHash,
   getTempFileName,
@@ -35,12 +35,12 @@ export {
 } from './utils/hash.js';
 export { calculateChecksum, validateFile, getFileSize, fileExists } from './utils/validator.js';
 
-// 展示 / display（进度渲染与格式化）
+// Display (progress rendering & formatting)
 export { ProgressRenderer } from './render.js';
 export type { ProgressRendererOptions } from './render.js';
 export { formatBytes, formatSpeed, formatTime } from './format.js';
 
-// 类型 Types
+// Types
 export type {
   DownloadOptions,
   DownloadConfig,

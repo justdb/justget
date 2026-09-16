@@ -2,7 +2,7 @@
 
 /**
  * JustGet CLI
- * 命令行入口（对外接口）
+ * CLI entry point (public interface)
  */
 
 import { program } from 'commander';
@@ -11,43 +11,43 @@ import { isatty } from 'node:tty';
 import { pathToFileURL } from 'node:url';
 import { download } from './index.js';
 import { ProgressRenderer } from './render.js';
+import { t } from './i18n.js';
 
 export { formatSpeed, formatTime } from './format.js';
 
 program
   .name('justget')
-  .description('Multi-source racing chunked downloader / 多源竞速分块下载器')
+  .description(t('Multi-source racing chunked downloader'))
   .version('0.1.0');
 
-// 进度只在 TTY 显示（pipe/CI/测试不刷屏）；zellij/tmux/ssh 等应正常识别，
-// 若环境识别不到可用 JUSTGET_FORCE_PROGRESS=1 强制开启。
+// Progress only on a TTY (no spam under pipes/CI/tests); zellij/tmux/ssh PTYs are
+// detected fine. Force with JUSTGET_FORCE_PROGRESS=1 if detection fails.
 // progress bar only on TTY; force via JUSTGET_FORCE_PROGRESS=1 if detection fails.
 const isTTY = isatty(1) && process.env.TERM !== 'dumb';
 const forceProgress = process.env.JUSTGET_FORCE_PROGRESS === '1';
 
 program
-  .argument('<url>', 'URL to download / 下载地址')
-  .option('-o, --output <path>', 'Output file path / 输出文件路径')
-  .option('-m, --mirror <url>', 'Mirror URL, repeatable / 镜像地址（可多次指定）', (val: string, acc: string[] = []) => [...acc, val])
-  .option('--warmup <ms>', 'Primary warmup time / 主站预热时间 (ms)', '5000')
-  .option('--min-speed <bytes/s>', 'Speed threshold below which mirrors start / 低于此速度启动镜像 (bytes/s)', '512000')
-  .option('--fast-primary-threshold <bytes/s>', 'Above this speed, skip mirrors / 主站超过此速度则不启动镜像 (bytes/s)', '2048000')
-  .option('--min-size <bytes>', 'File size threshold for mirrors / 启动镜像的最小文件大小 (bytes)', '52428800')
-  .option('--min-replace-time <ms>', 'Minimum time before replacing a slow source / 慢源替换最短等待时间 (ms)', '30000')
-  .option('--replace-check-interval <ms>', 'Source replacement check interval / 源替换检查间隔 (ms)', '10000')
-  .option('--chunks <n>', 'Number of chunks / 分块数量 (auto|n)', 'auto')
-  .option('--chunk-size <bytes>', 'Min slice size / 最小切分粒度 (auto|bytes)', 'auto')
-  .option('--retries <n>', 'Retry count per source / 每源重试次数', '3')
-  .option('--retry-delay <ms>', 'Retry delay / 重试间隔 (ms)', '2000')
-  .option('--timeout <ms>', 'Download timeout / 下载超时 (ms)', '300000')
-  .option('--connect-timeout <ms>', 'Connection timeout / 连接超时 (ms)', '10000')
-  .option('--checksum <hash>', 'Expected checksum for validation / 预期校验和')
-  .option('--checksum-algo <algo>', 'Checksum algorithm / 校验算法 (md5|sha1|sha256|sha512)', 'sha256')
-  .option('--no-progress', 'Disable progress display / 关闭进度显示')
-  .option('-q, --quiet', 'Quiet mode / 静音模式：不显示进度与源汇总')
+  .argument('<url>', t('URL to download'))
+  .option('-o, --output <path>', t('Output file path'))
+  .option('-m, --mirror <url>', t('Mirror URL, repeatable'), (val: string, acc: string[] = []) => [...acc, val])
+  .option('--warmup <ms>', t('Primary warmup time (ms)'), '5000')
+  .option('--min-speed <bytes/s>', t('Speed threshold below which mirrors start (bytes/s)'), '512000')
+  .option('--fast-primary-threshold <bytes/s>', t('Above this speed, skip mirrors (bytes/s)'), '2048000')
+  .option('--min-size <bytes>', t('File size threshold for mirrors (bytes)'), '52428800')
+  .option('--min-replace-time <ms>', t('Minimum time before replacing a slow source (ms)'), '30000')
+  .option('--replace-check-interval <ms>', t('Source replacement check interval (ms)'), '10000')
+  .option('--chunks <n>', t('Max lease (range) count'), 'auto')
+  .option('--chunk-size <bytes>', t('Min slice size in bytes'), 'auto')
+  .option('--retries <n>', t('Retry count per source'), '3')
+  .option('--retry-delay <ms>', t('Retry delay (ms)'), '2000')
+  .option('--timeout <ms>', t('Download timeout (ms)'), '300000')
+  .option('--connect-timeout <ms>', t('Connection timeout (ms)'), '10000')
+  .option('--checksum <hash>', t('Expected checksum for validation'))
+  .option('--checksum-algo <algo>', t('Checksum algorithm (md5|sha1|sha256|sha512)'), 'sha256')
+  .option('--no-progress', t('Disable progress display'))
+  .option('-q, --quiet', t('Quiet mode: no progress or source summary'))
   .action(async (url: string, options: Record<string, any>) => {
-    // 多行进度渲染器：TTY 且未 --no-progress 时显示（编号源 + === 进度条）
-    // multi-line progress: TTY only, disabled via --no-progress
+    // Multi-line renderer: numbered sources + === bars, TTY only unless --no-progress
     const quiet = options.quiet === true;
     const progress = new ProgressRenderer({
       enabled: !quiet && (forceProgress || (options.progress !== false && isTTY)),
@@ -80,7 +80,7 @@ program
         },
       });
 
-      // 等 stdout flush 后再退出（pipe 模式下写入是异步的）/ flush stdout before exit
+      // flush stdout before exit (writes are async under pipes)
       progress.complete(result, () => process.exit(0));
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
@@ -88,14 +88,14 @@ program
     }
   });
 
-// 直接运行（node dist/cli.js / bin）时才解析参数；测试（vitest 设 VITEST）与
-// import 时不触发。parse only when run directly (VITEST unset), not on import.
+// Parse args only when run directly (node dist/cli.js / bin); tests set VITEST
+// and imports must not trigger parsing.
 if (process.env.VITEST !== 'true' && import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   program.parse();
 }
 
 /**
- * 未指定 -o 时根据 URL 推断默认输出文件名
+ * Default output filename derived from the URL when -o is omitted
  * Default output filename derived from the URL when -o is omitted
  */
 function defaultOutputName(url: string): string {

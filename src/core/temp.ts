@@ -1,5 +1,5 @@
 /**
- * 临时文件生命周期：命名（复用 utils/hash.ts）、清理、合并、原子改名、恢复
+ * Temp file lifecycle: naming (via utils/hash.ts), cleanup, merge, atomic rename, resume
  * Temp file lifecycle: naming, cleanup, merging, atomic rename, resume
  */
 
@@ -17,13 +17,13 @@ import { TEMP_FILE_CONFIG } from '../config.js';
 
 export interface LeaseFile {
   start: number;
-  /** 含端字节 / inclusive end offset */
+  /** inclusive end offset */
   end: number;
   tempPath: string;
 }
 
 /**
- * 清理目标文件同目录下超过 maxAgeHours 的旧临时文件
+ * Remove temp files older than maxAgeHours in the output directory
  * Clean stale temp files (older than maxAgeHours) in the target dir
  */
 export function cleanupOldTempFiles(targetPath: string): void {
@@ -45,13 +45,13 @@ export function cleanupOldTempFiles(targetPath: string): void {
         fs.unlinkSync(path.join(dir, entry.name));
       }
     } catch {
-      // 忽略单个文件失败
+      // ignore single-file failures
     }
   }
 }
 
 /**
- * 生成区间租约临时文件路径（按区间起点命名）
+ * Build the temp file path for a lease (keyed by its start offset)
  * Build temp file path for a lease keyed by its start offset
  */
 export function buildLeaseTempPath(output: string, start: number): string {
@@ -60,7 +60,7 @@ export function buildLeaseTempPath(output: string, start: number): string {
 }
 
 /**
- * 检查是否存在可恢复的 merged 临时文件
+ * Check for a resumable merged temp file
  * Check for a resumable merged temp file
  */
 export function findResumableMerged(output: string, expectedSize?: number): string | null {
@@ -77,14 +77,16 @@ export function findResumableMerged(output: string, expectedSize?: number): stri
 }
 
 /**
- * 按 start 顺序合并区间临时文件到 merged 临时文件
+ * Merge lease temp files (ordered by start) into the merged temp file
  * Merge lease temp files (ordered by start offset) into one merged temp file
  *
- * 每段按租约长度精确读取：写入端极端情况下（resize 后 drain 卡顿）可能
- * 越界多写几个 buffer，超出租约边界的字节在此被忽略，不会污染相邻段。
+ * Each range is read exactly lease-length long: under extreme conditions
+ * (drain stalls after a resize) a writer may over-write a few buffers past
+ * the lease boundary; those bytes are ignored here and never leak into the
+ * neighboring segment.
  *
- * 手动泵数据而非复用 pipeline({end:false})，避免在同一个写流上累积监听器
- * manual pump avoids listener accumulation from repeated pipeline({end:false}) calls
+ * Manual pump instead of pipeline({end:false}) to avoid listener buildup
+ * on the writer across repeated calls.
  */
 export async function mergeChunks(leaseFiles: LeaseFile[], mergedPath: string): Promise<void> {
   const ordered = [...leaseFiles].sort((a, b) => a.start - b.start);
@@ -95,7 +97,7 @@ export async function mergeChunks(leaseFiles: LeaseFile[], mergedPath: string): 
   });
   try {
     for (const lease of ordered) {
-      // 按租约长度精确读取，越界写入的字节被忽略 / read exactly lease length, ignore over-writes
+      // read exactly lease length, ignore over-writes
       const expected = lease.end - lease.start + 1;
       const src = fs.createReadStream(lease.tempPath, { end: expected - 1 });
       for await (const data of src) {
@@ -111,7 +113,7 @@ export async function mergeChunks(leaseFiles: LeaseFile[], mergedPath: string): 
 }
 
 /**
- * 原子改名：merged 临时文件 → 最终输出文件
+ * Atomically rename the merged temp file to the final output path
  * Atomically move merged temp file to the final output path
  */
 export function commitMerged(mergedPath: string, output: string): void {
@@ -119,7 +121,7 @@ export function commitMerged(mergedPath: string, output: string): void {
 }
 
 /**
- * 删除该输出文件相关的全部临时文件（chunk + merged）
+ * Remove every temp file belonging to this output (ranges + merged)
  * Remove all temp files related to the output (chunks + merged)
  */
 export function removeAllTempFiles(output: string): void {
@@ -127,14 +129,14 @@ export function removeAllTempFiles(output: string): void {
 }
 
 /**
- * 删除分块/单流临时文件，保留 merged（供断点续传）
+ * Remove range/single-stream temp files, keep merged (for resume)
  * Remove chunk/single-stream temp files, keep the merged file (for resume)
  */
 export function removeNonMergedTempFiles(output: string): void {
   removeTempFiles(output, { keepMerged: true });
 }
 
-/** 内部实现：按是否保留 merged 删除临时文件 / shared impl */
+/** shared impl */
 function removeTempFiles(output: string, opts: { keepMerged: boolean }): void {
   const dir = path.dirname(path.resolve(output));
   const hash = generateShortHash(output);
@@ -150,7 +152,7 @@ function removeTempFiles(output: string, opts: { keepMerged: boolean }): void {
     try {
       fs.unlinkSync(path.join(dir, entry.name));
     } catch {
-      // 忽略
+      // ignore
     }
   }
 }

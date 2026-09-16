@@ -1,14 +1,14 @@
 /**
- * 核心下载器（浏览器版）：整文件竞速 + 镜像学习缓存，内存存储
+ * Core downloader (browser): whole-file racing + mirror learning cache, in-memory
  * Browser downloader: full-file racing + learning cache, in-memory
  *
- * 设计要点：
- * 1. 不分块 Range，整文件下载 → 浏览器缓存友好
- * 2. 主源先启动，预热后速度慢则逐步释放镜像（一次一个）
- * 3. 先完成者胜出，其余 abort
- * 4. 全程内存存储（Uint8Array[]），无临时文件
- * 5. 支持 checksum 校验（Web Crypto API）
- * 6. 学习型缓存（localStorage）：记住哪个镜像成功过，下次提为主站
+ * Design notes:
+ * 1. No Range chunking; whole-file downloads are browser-cache friendly
+ * 2. Primary starts first; if slow after warmup, mirrors are released one by one
+ * 3. First to finish wins; the rest are aborted
+ * 4. Fully in-memory storage (Uint8Array[]), no temp files
+ * 5. Checksum validation via the Web Crypto API
+ * 6. Learning cache (localStorage): remembers which mirror succeeded and promotes it next time
  */
 
 import { mergeConfig, validateConfig, isImmediateFailure, REPLACEMENT_CONFIG } from '../../config.js';
@@ -26,7 +26,7 @@ import type {
   SourceStatus,
 } from '../../types.js';
 
-/** 竞速工作源 */
+/** A racing worker source */
 interface Worker {
   id: string;
   url: string;
@@ -42,7 +42,7 @@ interface Worker {
   chunks: Uint8Array[];
 }
 
-/** 下载上下文 */
+/** Download context */
 interface Ctx {
   contentLength?: number;
   workers: Worker[];
@@ -59,7 +59,7 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** checksum 不匹配：可降级错误（剔除胜者源后重跑竞速） */
+/** Checksum mismatch: recoverable error (drop the winner and re-race) */
 export class ChecksumMismatchError extends Error {
   constructor(
     public readonly expected: string,
@@ -72,8 +72,8 @@ export class ChecksumMismatchError extends Error {
 }
 
 /**
- * 多源整文件竞速下载（浏览器版）
- * 主源 → 速度慢则逐步释放镜像 → 先完成者胜出
+ * Multi-source whole-file racing (browser).
+ * Primary -> mirrors released one by one when slow -> first to finish wins.
  */
 export async function download(options: DownloadOptions): Promise<DownloadResult> {
   const startedAt = Date.now();
@@ -83,8 +83,9 @@ export async function download(options: DownloadOptions): Promise<DownloadResult
   const cfg = mergeConfig(options.options);
   validateConfig(cfg);
 
-  // checksum 校验失败 → 剔除胜者源、重跑竞速，直至校验通过或源穷尽
-  // （仅在本次调用内降级；不持久化“坏源”——镜像清单是调用方意图，库不默默丢源）
+  // Checksum failure -> drop the winning source and re-race until the checksum
+  // passes or sources are exhausted (degrades within this call only; the mirror
+  // list is caller intent, the library never silently drops sources)
   let candidates = [url, ...mirrors];
   let lastMismatch: ChecksumMismatchError | undefined;
   let result: DownloadResult;
@@ -117,12 +118,12 @@ async function runDownload(
 ): Promise<DownloadResult> {
   const startedAt = Date.now();
 
-  // 0) 学习型缓存：上次成功过的镜像直接提为主站
+  // 0) learning cache: promote a previously successful mirror to primary
   const reordered = prioritizeMirrors(url, mirrors, resourceUrl);
   url = reordered.primaryUrl;
   mirrors = reordered.mirrors;
 
-  // 1) HEAD 探测（拿文件大小 + Content-Type）
+  // 1) HEAD probe (file size + Content-Type)
   let contentLength: number | undefined;
   let mimeType = 'application/octet-stream';
   try {
@@ -133,7 +134,7 @@ async function runDownload(
       const ct = headRes.headers.get('content-type');
       if (ct) mimeType = ct.split(';')[0].trim();
     }
-  } catch { /* 不影响 GET */ }
+  } catch { /* GET still works */ }
 
   const ctx: Ctx = {
     contentLength,
@@ -169,7 +170,7 @@ async function runDownload(
     });
   };
 
-  // 2) 镜像启动决策：逐步释放，一次一个
+  // 2) mirror-start decision: release one at a time
   const needMoreMirrors = (): boolean => {
     if (mirrors.length === 0) return false;
     if (ctx.mirrorsStartedCount >= mirrors.length) return false;
@@ -224,7 +225,7 @@ async function runDownload(
     });
   };
 
-  // 3) 启动主源
+  // 3) start the primary
   const primaryWorker: Worker = {
     id: 'primary', url, isPrimary: true,
     monitor: new SpeedMonitor(), controller: new AbortController(),
@@ -233,10 +234,10 @@ async function runDownload(
   };
   startWorker(primaryWorker);
 
-  // 4) 预热后决策
+  // 4) decide after warmup
   const warmupTimer = setTimeout(() => maybeStartMirrors(), cfg.primaryWarmupTime ?? 5000);
 
-  // 5) 定期检查：慢源替换 + 逐步释放镜像
+  // 5) periodic check: slow-source replacement + staged mirror release
   const replaceCheck = setInterval(() => {
     if (ctx.done) return;
     maybeStartMirrors();
@@ -259,7 +260,7 @@ async function runDownload(
     }
   }, cfg.replaceCheckInterval ?? 10_000);
 
-  // 6) 进度回调
+  // 6) progress callback
   const progressTimer = setInterval(emitProgress, 200);
 
   try {
@@ -271,7 +272,7 @@ async function runDownload(
 
     const data = concatBuffers(ctx.winner.chunks);
 
-    // 校验 checksum：不匹配抛 ChecksumMismatchError（由 download() 剔除该源后重跑竞速）
+    // Verify checksum: mismatch throws ChecksumMismatchError; download() drops the winner and re-races
     if (cfg.checksum) {
       const algorithm = cfg.checksumAlgorithm ?? 'sha256';
       const actual = await digest(data, algorithm);
@@ -280,7 +281,7 @@ async function runDownload(
       }
     }
 
-    // 记录成功源到缓存（下次优先使用）
+    // Record the successful source in the cache (preferred next time)
     if (ctx.winner.url !== resourceUrl) {
       recordSuccess(resourceUrl, ctx.winner.url);
     }
@@ -299,8 +300,8 @@ async function runDownload(
   }
 }
 
-/** 整体看门狗：默认 timeout×3（竞速 + 慢源替换本身消耗时间，单源
- * timeout 不适合做总限；×3 是竞速场景的经验余量） */
+/** Overall watchdog: default timeout x3 (racing plus replacements take time; a
+ * single-source timeout is a poor total bound; x3 is an empirical margin) */
 async function waitForCompletion(ctx: Ctx, cfg: DownloadConfig): Promise<void> {
   const overall = (cfg.timeout ?? 300_000) * 3;
   const deadline = Date.now() + overall;
@@ -331,7 +332,7 @@ async function runWorker(w: Worker, ctx: Ctx, emit: () => void): Promise<void> {
       w.controller.signal
     );
   } finally {
-    stream.cleanup(); // 自然完成也要清 bodyTimer，否则 300s 看门狗悬挂进程
+    stream.cleanup(); // clear bodyTimer even on natural completion or the watchdog leaks
   }
   if (!ctx.done) {
     ctx.done = true;

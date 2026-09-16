@@ -1,8 +1,8 @@
 /**
- * justget 浏览器入口
+ * justget browser entry point
  * Browser entry point — import via `justget/browser`
  *
- * 用法 / Usage:
+ * Usage:
  *   import { download } from 'justget/browser';
  *   const result = await download({ url: '...', mirrors: [...] });
  */
