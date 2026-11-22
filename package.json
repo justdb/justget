@@ -24,7 +24,7 @@
     }
   },
   "scripts": {
-    "build": "tsc && npm run build:browser",
+    "build": "tsc && npm run build:browser && node -e \"try{require('fs').chmodSync('dist/cli.js',0o755)}catch{}\"" ,
     "build:browser": "tsc -p tsconfig.browser.json",
     "build:node": "tsc",
     "dev": "tsc --watch",

@@ -82,7 +82,10 @@ describe('CLI entry point resolution', () => {
       const res = await new Promise<SpawnResult>((resolve, reject) => {
         const env = { ...process.env };
         delete env.VITEST;
-        const child = spawn(bin, ['--version'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+        // Run node with the *symlink* as argv[1]: that is the real bug surface (import.meta.url points at the
+        // resolved file while argv[1] stays the link) and it does not depend on the tsc-emitted mode bit, which
+        // differs between a dev checkout (npm-fixed 755) and a fresh CI build (644).
+        const child = spawn(process.execPath, [bin, '--version'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
         let stdout = '';
         let stderr = '';
         child.stdout.on('data', (d: Buffer) => { stdout += d.toString(); });
