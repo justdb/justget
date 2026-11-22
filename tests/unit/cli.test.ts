@@ -66,6 +66,41 @@ describe('formatTime', () => {
   });
 });
 
+describe('CLI entry point resolution', () => {
+  // Regression: argv[1] is the bin symlink when the CLI is installed (`node_modules/.bin/justget`), while
+  // import.meta.url is the real dist file — the old strict equality made the CLI parse nothing, print nothing and
+  // exit 0. A symlink invocation must behave exactly like a direct one.
+  it('parses args when invoked through a symlink', async () => {
+    const dir = makeTempDir('justget-bin-');
+    const bin = path.join(dir, 'justget');
+    try {
+      fs.symlinkSync(distCli, bin);
+    } catch {
+      return; // symlinks unavailable (e.g. Windows without dev mode) — nothing to assert
+    }
+    try {
+      const res = await new Promise<SpawnResult>((resolve, reject) => {
+        const env = { ...process.env };
+        delete env.VITEST;
+        const child = spawn(bin, ['--version'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+        let stdout = '';
+        let stderr = '';
+        child.stdout.on('data', (d: Buffer) => { stdout += d.toString(); });
+        child.stderr.on('data', (d: Buffer) => { stderr += d.toString(); });
+        child.on('error', reject);
+        child.on('exit', (code, signal) => resolve({ status: code, signal, stdout, stderr }));
+      });
+      expect(res.status).toBe(0);
+      expect(res.stdout.trim()).toMatch(/^\d+\.\d+\.\d+/);
+      // --version must report the real package version, not a stale hard-coded literal
+      const pkg = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+      expect(res.stdout.trim()).toBe(pkg.version);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('CLI end-to-end (real child process)', () => {
   it('downloads with -o and checksum, exits 0, leaves no temp files', async () => {
     const content = makeContent(192 * 1024, 7);

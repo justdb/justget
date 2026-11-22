@@ -6,6 +6,8 @@
  */
 
 import { program } from 'commander';
+import { realpathSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import * as path from 'node:path';
 import { isatty } from 'node:tty';
 import { pathToFileURL } from 'node:url';
@@ -15,10 +17,14 @@ import { t } from './i18n.js';
 
 export { formatSpeed, formatTime } from './format.js';
 
+// Version comes from package.json (it was hard-coded as 0.1.0 while the package shipped 0.2.x, so
+// `justget --version` lied about what was installed). dist/cli.js sits one level below the package root.
+const pkg = createRequire(import.meta.url)('../package.json') as { version: string };
+
 program
   .name('justget')
   .description(t('Multi-source racing chunked downloader'))
-  .version('0.1.0');
+  .version(pkg.version);
 
 // Progress only on a TTY (no spam under pipes/CI/tests); zellij/tmux/ssh PTYs are
 // detected fine. Force with JUSTGET_FORCE_PROGRESS=1 if detection fails.
@@ -88,9 +94,20 @@ program
     }
   });
 
-// Parse args only when run directly (node dist/cli.js / bin); tests set VITEST
-// and imports must not trigger parsing.
-if (process.env.VITEST !== 'true' && import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+// Parse args only when run directly (node dist/cli.js) or through the package bin symlink
+// (node_modules/.bin/justget). Comparing import.meta.url with process.argv[1] alone fails for symlinks,
+// which made an installed `justget` print nothing and exit 0; realpathSync resolves both to the same file.
+function isEntryPoint(): boolean {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  try {
+    return import.meta.url === pathToFileURL(realpathSync(entry)).href;
+  } catch {
+    return false;
+  }
+}
+
+if (process.env.VITEST !== 'true' && isEntryPoint()) {
   program.parse();
 }
 
