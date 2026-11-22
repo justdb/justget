@@ -21,7 +21,7 @@ export const DEFAULT_CONFIG: DefaultConfig = {
   primaryWarmupTime: 5000,          // 5 seconds
   speedThreshold: 512000,           // 500 KB/s (below this, consider mirrors)
   fastPrimaryThreshold: 2048000,    // 2 MB/s (above this, don't start mirrors)
-  sizeThreshold: 52428800,          // 50 MB
+  sizeThreshold: 1048576,           // 1 MB
   minReplaceTime: 30000,            // 30 seconds
   replaceCheckInterval: 10000,      // 10 seconds
   chunks: 'auto',

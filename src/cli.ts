@@ -33,7 +33,7 @@ program
   .option('--warmup <ms>', t('Primary warmup time (ms)'), '5000')
   .option('--min-speed <bytes/s>', t('Speed threshold below which mirrors start (bytes/s)'), '512000')
   .option('--fast-primary-threshold <bytes/s>', t('Above this speed, skip mirrors (bytes/s)'), '2048000')
-  .option('--min-size <bytes>', t('File size threshold for mirrors (bytes)'), '52428800')
+  .option('--min-size <bytes>', t('File size threshold for mirrors (bytes)'), '1048576')
   .option('--min-replace-time <ms>', t('Minimum time before replacing a slow source (ms)'), '30000')
   .option('--replace-check-interval <ms>', t('Source replacement check interval (ms)'), '10000')
   .option('--chunks <n>', t('Max lease (range) count'), 'auto')

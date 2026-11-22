@@ -133,7 +133,7 @@ Main entry point. Resolves with the download result; rejects on failure (includi
 | `options.primaryWarmupTime` | `number` | `5000` | Primary warmup in ms (observe only, no mirrors during this period) |
 | `options.speedThreshold` | `number` | `512000` | Speed threshold B/s; below this, consider starting mirrors |
 | `options.fastPrimaryThreshold` | `number` | `2048000` | Fast-primary threshold B/s; above this, skip mirrors |
-| `options.sizeThreshold` | `number` | `52428800` | File size threshold B; below this, skip mirrors |
+| `options.sizeThreshold` | `number` | `1048576` | File size threshold B; below this, skip mirrors |
 | `options.minReplaceTime` | `number` | `30000` | Minimum time before replacing a slow source (ms) |
 | `options.replaceCheckInterval` | `number` | `10000` | Source replacement check interval (ms) |
 | `options.chunks` | `number \| 'auto'` | `'auto'` | Max lease (range) count |
@@ -207,7 +207,7 @@ justget <url> [options]
 | `--warmup <ms>` | number | `5000` | Primary warmup |
 | `--min-speed <bytes/s>` | number | `512000` | Speed threshold; below this, start mirrors |
 | `--fast-primary-threshold <bytes/s>` | number | `2048000` | Above this primary speed, skip mirrors |
-| `--min-size <bytes>` | number | `52428800` | Below this file size, skip mirrors |
+| `--min-size <bytes>` | number | `1048576` | Below this file size, skip mirrors |
 | `--min-replace-time <ms>` | number | `30000` | Min time before replacing a slow source |
 | `--replace-check-interval <ms>` | number | `10000` | Replacement check interval |
 | `--chunks <n>` | number\|auto | `auto` | Max lease count |

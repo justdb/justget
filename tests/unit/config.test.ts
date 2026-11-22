@@ -16,7 +16,7 @@ describe('DEFAULT_CONFIG', () => {
     expect(DEFAULT_CONFIG.primaryWarmupTime).toBe(5000);
     expect(DEFAULT_CONFIG.speedThreshold).toBe(512000);
     expect(DEFAULT_CONFIG.fastPrimaryThreshold).toBe(2048000);
-    expect(DEFAULT_CONFIG.sizeThreshold).toBe(52428800);
+    expect(DEFAULT_CONFIG.sizeThreshold).toBe(1048576);
     expect(DEFAULT_CONFIG.minReplaceTime).toBe(30000);
     expect(DEFAULT_CONFIG.replaceCheckInterval).toBe(10000);
     expect(DEFAULT_CONFIG.chunks).toBe('auto');

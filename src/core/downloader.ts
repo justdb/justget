@@ -277,7 +277,7 @@ async function runDownload(
     const primarySpeed = primaryWorker.monitor.getCurrentSpeed();
     const size = ctx.contentLength ?? 0;
     if (primarySpeed >= (cfg.fastPrimaryThreshold ?? 512 * 1024 * 4)) return false;
-    if (size < (cfg.sizeThreshold ?? 50 * 1024 * 1024)) return false;
+    if (size < (cfg.sizeThreshold ?? 1024 * 1024)) return false;
     if (primarySpeed < (cfg.speedThreshold ?? 512 * 1024)) return true;
     const doneBytes = ctx.leases.reduce(
       (s, l) => s + (l.status === 'done' ? l.end - l.start + 1 : 0),

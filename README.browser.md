@@ -166,7 +166,7 @@ try {
 | `options.primaryWarmupTime` | `number` | `5000` | 主站预热 ms |
 | `options.speedThreshold` | `number` | `512000` | 速度阈值 B/s，低于此值启动镜像 |
 | `options.fastPrimaryThreshold` | `number` | `2048000` | 快速阈值 B/s，高于此值不启动镜像 |
-| `options.sizeThreshold` | `number` | `52428800` | 文件大小阈值 B |
+| `options.sizeThreshold` | `number` | `1048576` | 文件大小阈值 B |
 | `options.minReplaceTime` | `number` | `30000` | 慢源替换最短等待 ms |
 | `options.replaceCheckInterval` | `number` | `10000` | 检查间隔 ms |
 | `options.retries` | `number` | `3` | 重试次数 |

@@ -16,7 +16,7 @@ async function mirrorExample() {
     options: {
       primaryWarmupTime: 5000,        // 5 seconds warmup
       speedThreshold: 500 * 1024,     // 500 KB/s threshold
-      sizeThreshold: 50 * 1024 * 1024, // 50 MB threshold
+      sizeThreshold: 1024 * 1024,    // 1 MB threshold (the default)
       chunks: 4,                      // Use 4 chunks
       retries: 3,                     // Retry 3 times
       onProgress: (progress) => {

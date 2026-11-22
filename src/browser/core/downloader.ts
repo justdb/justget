@@ -182,7 +182,7 @@ async function runDownload(
     const fastestSpeed = fastest.monitor.getCurrentSpeed();
     if (fastestSpeed >= (cfg.fastPrimaryThreshold ?? 2_048_000)) return false;
     const size = contentLength ?? 0;
-    if (size < (cfg.sizeThreshold ?? 50 * 1024 * 1024)) return false;
+    if (size < (cfg.sizeThreshold ?? 1024 * 1024)) return false;
     if (fastestSpeed < (cfg.speedThreshold ?? 512_000)) return true;
     return false;
   };

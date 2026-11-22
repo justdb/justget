@@ -151,7 +151,7 @@ await download({
 | `options.primaryWarmupTime` | `number` | `5000` | 主站预热时间 ms（期间只观察不启动镜像）/ Primary warmup |
 | `options.speedThreshold` | `number` | `512000` | 速度阈值 B/s，低于此值考虑启动镜像 / Slow threshold |
 | `options.fastPrimaryThreshold` | `number` | `2048000` | 快速主站阈值 B/s，主站高于此值则跳过镜像 / Fast-primary threshold |
-| `options.sizeThreshold` | `number` | `52428800` | 文件大小阈值 B，小于此值不启动镜像 / Size threshold |
+| `options.sizeThreshold` | `number` | `1048576` | 文件大小阈值 B，小于此值不启动镜像 / Size threshold |
 | `options.minReplaceTime` | `number` | `30000` | 慢源替换最短等待时间 ms / Min time before replacement |
 | `options.replaceCheckInterval` | `number` | `10000` | 源替换检查间隔 ms / Replacement check interval |
 | `options.chunks` | `number \| 'auto'` | `'auto'` | 最大租约（区间）数上限 / Max lease count |
@@ -225,7 +225,7 @@ justget <url> [options]
 | `--warmup <ms>` | number | `5000` | 主站预热时间 / Primary warmup |
 | `--min-speed <bytes/s>` | number | `512000` | 速度阈值，低于此值启动镜像 / Slow threshold |
 | `--fast-primary-threshold <bytes/s>` | number | `2048000` | 主站超过此速度则跳过镜像 / Fast-primary threshold |
-| `--min-size <bytes>` | number | `52428800` | 文件小于此大小不启动镜像 / Size threshold |
+| `--min-size <bytes>` | number | `1048576` | 文件小于此大小不启动镜像 / Size threshold |
 | `--min-replace-time <ms>` | number | `30000` | 慢源替换最短等待 / Min replace time |
 | `--replace-check-interval <ms>` | number | `10000` | 替换检查间隔 / Check interval |
 | `--chunks <n>` | number\|auto | `auto` | 最大区间数 / Max lease count |

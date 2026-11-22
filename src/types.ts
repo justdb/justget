@@ -26,7 +26,7 @@ export interface DownloadConfig {
   speedThreshold?: number;
   /** Fast primary threshold in bytes/s (default: 2048000) - above this, don't start mirrors */
   fastPrimaryThreshold?: number;
-  /** File size threshold in bytes (default: 52428800) */
+  /** File size threshold in bytes (default: 1048576 = 1 MB) */
   sizeThreshold?: number;
   /** Minimum time before source replacement in ms (default: 30000) */
   minReplaceTime?: number;
