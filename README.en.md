@@ -15,6 +15,15 @@
 
 ---
 
+## 🌐 About aiti
+
+JustGet is a member of the **aiti** ecosystem: a personal AI development workbench and tool collection powered by [pi](https://pi.dev) (the self-hosted aiti-agent web workbench, aiti-devtools debug injection, and a rich extension system).
+
+- Site: <https://aiti.pw>
+- Ecosystem repository: <https://github.com/aiti-ai/aiti-ai>
+
+---
+
 ## ✨ Features
 
 - 🔀 **Multi-source racing** — primary + multiple mirrors download in parallel, automatically pick the fastest source
@@ -244,6 +253,32 @@ justget https://example.com/file.zip -o file.zip \
 # help
 justget --help
 ```
+
+---
+
+## 🤖 Agent Skills
+
+The repo ships agent skills for the [skills.sh](https://skills.sh) ecosystem, usable by
+Claude Code, Cursor, Codex, pi and other agents:
+
+```bash
+# Install from the GitHub repository (interactive picker)
+npx skills add justdb/justget
+
+# Pick skills and agents explicitly
+npx skills add justdb/justget --skill justget -a claude-code
+
+# Or sync from the npm package when justget is a dependency (skill version locked to the package)
+npm install -D justget && npx skills sync
+```
+
+| Skill | Purpose |
+|---|---|
+| `justget` | CLI downloads with multi-source racing, mirrors, resume and checksum |
+| `justget-library` | Node.js library integration (`download()`) |
+| `justget-browser` | Browser build integration (`justget/browser`) |
+
+Requires Node.js 22.20+ for the `skills` CLI.
 
 ---
 

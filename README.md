@@ -13,6 +13,15 @@
 
 ---
 
+## 🌐 关于 aiti / About aiti
+
+JustGet 是 **aiti** 生态的成员：以 [pi](https://pi.dev) 为引擎的个人 AI 开发工作台与工具生态（aiti-agent 自托管 Web 工作台、aiti-devtools 调试注入、丰富的扩展体系）。
+
+- 官网 / Site: <https://aiti.pw>
+- 生态仓库 / Ecosystem: <https://github.com/aiti-ai/aiti-ai>
+
+---
+
 ## 🎯 为什么需要它 / Why this tool
 
 > 在国内网络环境下，直接访问 GitHub 等国外仓库经常很慢，甚至超时失败。
@@ -262,6 +271,31 @@ justget https://example.com/file.zip -o file.zip \
 # 查看帮助 / help
 justget --help
 ```
+
+---
+
+## 🤖 Agent Skills
+
+仓库内置 agent skills（[skills.sh](https://skills.sh) 生态），可被 Claude Code、Cursor、Codex、pi 等 agent 直接使用：
+
+```bash
+# 从 GitHub 仓库安装（交互选择技能与 agent）
+npx skills add justdb/justget
+
+# 指定技能与 agent
+npx skills add justdb/justget --skill justget -a claude-code
+
+# 已作为依赖安装 justget 时，从 npm 包同步（技能版本随包锁定）
+npm install -D justget && npx skills sync
+```
+
+| Skill | 用途 / Purpose |
+|---|---|
+| `justget` | 用 CLI 多源竞速下载大文件（镜像、续传、校验） / CLI downloads with mirrors, resume and checksum |
+| `justget-library` | 在 Node 代码中集成 `download()` / Node library integration |
+| `justget-browser` | 浏览器端 `justget/browser` 集成 / browser build integration |
+
+需要 `skills` CLI 支持的 Node.js 22.20+。
 
 ---
 
