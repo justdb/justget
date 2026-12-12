@@ -101,11 +101,14 @@ skills/
   - `npx skills add <repo> --skill '*' -a pi -y`：3 个技能安装到 `.agents/skills/`，`skills-lock.json` 生成。
   - `npm pack --dry-run`：`skills/*/SKILL.md` 已进包（96 files，83.1 kB）。
   - 打包 tgz → 临时项目 `npm i -D` → `npx skills sync -a pi -y`：3 个技能同步成功。
+- 已 push：`9892ccf..1a03fe2`（origin/main）。
+- 远端源安装验证：`npx skills add justdb/justget --skill '*' -a pi -y` 成功装 3 个技能（GitHub 克隆较慢，首次 150s 超时，给足 10 分钟后成功）。
+- skills.sh 发布：仓库页已上线 <https://skills.sh/justdb/justget>（首次安装后生成，页面当前列出 `justget`；其余 2 个与搜索索引由 skills.sh 侧异步刷新，暂无手动入口）。
 
-### 待办
+### 待办 / 观察
 
-- [ ] `git push origin main`（需用户明确同意）
-- [ ] push 后触发并验证 skills.sh 索引（`npx skills find justget` / `https://skills.sh/api/search?q=justget`）
+- [ ] skills.sh 页面与搜索（`npx skills find justget` / `https://skills.sh/api/search?q=justget`）索引刷新后核对是否列出全部 3 个技能。
+- [ ] justget-internal 母本是否同步 `skills/` 与 README 小节（本次只在公开仓 `justdb/justget` 落地）。
 
 ### 偏差
 
